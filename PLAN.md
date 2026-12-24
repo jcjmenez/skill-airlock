@@ -170,7 +170,8 @@ tests/e2e.mjs                     the headless scenarios of step 2: node tests/e
 tests/demo.mjs                    the checks that need a person: node tests/demo.mjs
 eval/                             benchmark scripts, explained in eval/README.md
 .gitignore                        .claude-plugin/types/, tsconfig.json, eval/data/
-README.md, LICENSE, icon
+README.md, LICENSE
+.claude-plugin/icon.png           the directory icon, exported from assets/icon-source.svg
 ```
 
 Claude Code writes `.claude-plugin/types/` by itself while you develop. It's over 1 MB, and the directory holds files over 256 KiB for review, so it must never be committed.
@@ -540,10 +541,10 @@ If the gate can't be met, publish it as a preview and put the measured numbers i
 
 - [x] Pick the final name. The user decided on 2026-12-24 to keep `skill-airlock`. It is free on npm, but a small [GitHub project](https://github.com/OoneBreath/skill-airlock) with a similar purpose uses it too, so always give the full address, `jcjmenez/skill-airlock`.
 - [x] Add a README with the measured numbers and the limits in section 6, plus a LICENSE and an author. The author is the GitHub name `jcjmenez`, which the address shows anyway. When a number or a limit changes here, change the README too.
-- [ ] Make the icon **before the first submission**: a square PNG or JPEG, 512 to 2048 pixels, under 2 MB. The listing takes it only once.
+- [x] Make the icon **before the first submission**: a square PNG or JPEG, 512 to 2048 pixels, under 2 MB. The listing takes it only once. The user approved it on 2026-12-24: `.claude-plugin/icon.png`, exported at 1024 pixels from `assets/icon-source.svg`.
 - [x] Explain in the README how an organization can install it so that every hook runs: turn it on in managed settings, and list it in `prependPlugins` together with `sec-default@builtin`. Leaving that second name out removes Claude Code's own guard. Written from the documentation, not tried.
 - [x] Publish on GitHub with `marketplace.json`. Published as a preview on 2026-12-24, with the user's OK: `main` holds version 0.1.0 and the repository is public. People install it with `/plugin install skill-airlock --marketplace jcjmenez/skill-airlock`. Installed from GitHub in a separate `CLAUDE_CONFIG_DIR`, all 96 unit tests and 33 end-to-end scenarios passed. Everything pushed is now visible to anyone, so never commit `eval/data/`. Raise `version` in `plugin.json` with every release.
-- [ ] Run `claude plugin validate --strict --profile directory .` (on 2026-12-24 only the icon was missing), then submit it to [Anthropic's directory](https://claude.com/docs/plugins/submit). The directory has extra rules for plugins with code that this command doesn't check, so try the portal's own validation early.
+- [ ] Run `claude plugin validate --strict --profile directory .` (it passed on 2026-12-24, once the icon was in), then submit it to [Anthropic's directory](https://claude.com/docs/plugins/submit). The directory has extra rules for plugins with code that this command doesn't check, so try the portal's own validation early.
 
 ### Step 6: other agents
 

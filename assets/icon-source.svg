@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>skill-airlock</title>
+  <!-- Source of .claude-plugin/icon.png. Two airlock doors, which also read as code brackets, hold a skill file. -->
+  <rect width="1024" height="1024" fill="#0E3A40"/>
+  <g fill="#E9F3EF">
+    <path d="M464 152V272H360A56 56 0 0 0 304 328V696A56 56 0 0 0 360 752H464V872H288A120 120 0 0 1 168 752V272A120 120 0 0 1 288 152Z"/>
+    <path d="M560 152V272H664A56 56 0 0 1 720 328V696A56 56 0 0 1 664 752H560V872H736A120 120 0 0 0 856 752V272A120 120 0 0 0 736 152Z"/>
+  </g>
+  <path d="M412 352H536L636 452V644A28 28 0 0 1 608 672H416A28 28 0 0 1 388 644V380A28 28 0 0 1 416 352Z" fill="#FFC531"/>
+</svg>
