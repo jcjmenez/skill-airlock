@@ -1,7 +1,7 @@
 # Skill check plugin: build plan
 
 Written 2026-12-23, updated the same day after an outside audit. Name: `skill-airlock`.
-Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. Still open in step 1: the same checks in the desktop app. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7): on 360 official skills it now flags about 3.5%, but those skills were used before, so it proves nothing. In the last test, on 127 popular skills by other authors that nobody had tuned on, it flags 12.6% (rules version 8). **The gate is not met, so the user chose on 2026-12-24 to prepare a preview, with that number in the README.** It is ready but not published: see [step 5](#step-5-publish). For fewer questions, continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
+Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. Still open in step 1: the same checks in the desktop app. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7): on 360 official skills it now flags about 3.5%, but those skills were used before, so it proves nothing. In the last test, on 127 popular skills by other authors that nobody had tuned on, it flags 12.6% (rules version 8). **The gate is not met, so the user chose on 2026-12-24 to prepare a preview, with that number in the README.** It was published on GitHub that day as version 0.1.0: see [step 5](#step-5-publish). For fewer questions, continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
 
 ## How to use this plan
 
@@ -510,14 +510,14 @@ The copies are in `eval/data/variants/`, made by `eval/data/variants.py` from co
 
 $0.34 is left under the limit, and no unseen set of harmless skills. So a change can still be tried, but no better number can be claimed without new skills and a higher limit.
 
-1. **Decided by the user on 2026-12-24: prepare a preview** with the two numbers above. What is left for that is in step 5.
+1. **Published as a preview on 2026-12-24,** with the two numbers above. What is left for Anthropic's directory is in step 5.
 2. The README says plainly that about 1 in 8 popular skills asks for your OK, and that long skills ask more often. "Always allow this version" ends that, but it isn't offered for skills that can't be fingerprinted in full, such as those with more than 300 files.
 3. Ideas for fewer questions, none tried:
    - Raise `fileBytes` with `reviewBytes` in `core/scan.js`, so that one big text file is read like many small ones.
    - Make the question say what the skill does ("it runs an installer from this address") instead of a general doubt. Many of these flags are true, so the answer should be easy to give.
    - Know who published a skill, for example from the file that `npx skills` keeps about its installs. That needs its own check, because the skill's own text can't prove it.
 4. **For long skills,** the parts could be combined differently (`conclude` in `core/review.js`). Don't let the other parts vouch for a doubtful one: an attacker could add harmless text to hide in. `eval/second.mjs --long` tries a change on long skills only. Runs now save which part each request was about, so nothing has to be guessed.
-5. Until a gate is met, publish only as a preview, with these numbers. Making the project public needs the user's OK.
+5. Until a gate is met, publish only as a preview, with these numbers. 
 
 Rough costs with Haiku, for one round: $0.09 for the development set, $0.35 for the tuning set, $0.33 for `tune-full`, $0.18 for `dev-full`, $0.29 for `vendor-full`. With Sonnet the held-back set is $15-27, so choosing Sonnet needs a higher limit.
 
@@ -542,7 +542,7 @@ If the gate can't be met, publish it as a preview and put the measured numbers i
 - [x] Add a README with the measured numbers and the limits in section 6, plus a LICENSE and an author. The author is the GitHub name `jcjmenez`, which the address shows anyway. When a number or a limit changes here, change the README too.
 - [ ] Make the icon **before the first submission**: a square PNG or JPEG, 512 to 2048 pixels, under 2 MB. The listing takes it only once.
 - [x] Explain in the README how an organization can install it so that every hook runs: turn it on in managed settings, and list it in `prependPlugins` together with `sec-default@builtin`. Leaving that second name out removes Claude Code's own guard. Written from the documentation, not tried.
-- [ ] Publish on GitHub with `marketplace.json`. The file is there, and installing from a clean copy worked (2026-12-24, in a separate `CLAUDE_CONFIG_DIR`). Still to do, each with the user's OK: merge to `main`, because people install from there, and make the repository public. It is private now. Then try the README's install command from GitHub once. Making it public also shows this plan, `AUDIT.md` and the full name in the commits. No keys, private addresses or samples were found in the files or the history.
+- [x] Publish on GitHub with `marketplace.json`. Published as a preview on 2026-12-24, with the user's OK: `main` holds version 0.1.0 and the repository is public. People install it with `/plugin install skill-airlock --marketplace jcjmenez/skill-airlock`. Installed from GitHub in a separate `CLAUDE_CONFIG_DIR`, all 96 unit tests and 33 end-to-end scenarios passed. Everything pushed is now visible to anyone, so never commit `eval/data/`. Raise `version` in `plugin.json` with every release.
 - [ ] Run `claude plugin validate --strict --profile directory .` (on 2026-12-24 only the icon was missing), then submit it to [Anthropic's directory](https://claude.com/docs/plugins/submit). The directory has extra rules for plugins with code that this command doesn't check, so try the portal's own validation early.
 
 ### Step 6: other agents
