@@ -1,5 +1,5 @@
 // Checks one skill, remembers the result, and asks the user when needed.
-import { conclude, prompt, readAnswer, SCHEMA, split, SYSTEM } from '../core/review.js'
+import { conclude, prompt, readAnswer, SCHEMA, SECOND_SYSTEM, split, SYSTEM } from '../core/review.js'
 import { scan } from '../core/scan.js'
 import { clean } from '../core/text.js'
 import { parseHeader } from '../core/header.js'
@@ -50,10 +50,10 @@ function giveTurn() {
   else active--
 }
 
-async function askReviewer($, request, isUrgent) {
+async function askReviewer($, about, isUrgent) {
   await takeTurn(isUrgent)
   try {
-    const reply = await $.model.complete({ model: 'haiku', system: SYSTEM, prompt: request, schema: SCHEMA, maxTokens: 500, timeoutMs: TIMEOUT })
+    const reply = await $.model.complete({ model: 'haiku', system: about.doubt ? SECOND_SYSTEM : SYSTEM, prompt: prompt({ ...about, code: crypto.randomUUID() }), schema: SCHEMA, maxTokens: 500, timeoutMs: TIMEOUT })
     const answer = reply.isAnswered ? readAnswer(reply.text) : null
     // Only in the debug log: which words led to the verdict, to look into false alarms.
     if (answer?.verdict !== 'ok') $.ui.log('reviewer: ' + JSON.stringify(answer ?? { unclear: reply.isAnswered ? 'no clear verdict' : reply.reason }), { to: 'debug' })
@@ -65,6 +65,14 @@ async function askReviewer($, request, isUrgent) {
   }
 }
 
+// Many a "review" is a doubt that the skill's purpose explains. So it only counts when a second look, which is asked
+// about that doubt, agrees. Without a clear second answer the first one stands.
+async function askTwice($, about, isUrgent) {
+  const first = await askReviewer($, about, isUrgent)
+  if (first?.verdict !== 'review') return first
+  return (await askReviewer($, { ...about, doubt: first }, isUrgent)) ?? first
+}
+
 async function review($, skill, entry, isUrgent) {
   const header = entry.text === undefined ? parseHeader(new TextDecoder().decode(skill.files.find(f => f.name === skill.main)?.bytes ?? new Uint8Array())) : parseHeader(entry.text)
   const { flags, notes, texts, isTooLong } = scan({ ...skill, header, isPluginRoot: entry.isPluginRoot })
@@ -73,7 +81,7 @@ async function review($, skill, entry, isUrgent) {
   const main = texts.find(t => t.name === skill.main), ordered = main ? [main, ...texts.filter(t => t !== main)] : texts
   const parts = isTooLong ? [] : split(ordered), names = skill.files.map(f => f.name)
   const answers = await Promise.all(parts.map((part, index) =>
-    askReviewer($, prompt({ part, index, count: parts.length, header, notes: [...notes, ...flags], names, code: crypto.randomUUID(), main: main?.text }), isUrgent)))
+    askTwice($, { part, index, count: parts.length, header, notes: [...notes, ...flags], names, main: main?.text }, isUrgent)))
   return conclude({ flags, answers })
 }
 

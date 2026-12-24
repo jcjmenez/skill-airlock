@@ -3,9 +3,11 @@ import { KNOWN_FILES } from './known-files.js'
 import { clean } from './text.js'
 
 // Raise this whenever a rule, a limit or the reviewer's prompt changes: every skill is then checked again.
-export const RULES_VERSION = 4
+export const RULES_VERSION = 7
 
-export const LIMITS = { files: 300, folders: 200, depth: 10, fileBytes: 1024 * 1024, reviewBytes: 300 * 1024 }
+// reviewBytes is all the text of a skill together. Every part of it is read, about 20 requests at the most. Real skills
+// with a lot of reference pages come close to it.
+export const LIMITS = { files: 300, folders: 200, depth: 10, fileBytes: 1024 * 1024, reviewBytes: 1024 * 1024 }
 
 const starts = (bytes, ...head) => head.every((b, i) => b === null || bytes[i] === b)
 const ascii = (bytes, text, at = 0) => [...text].every((c, i) => bytes[at + i] === c.charCodeAt(0))
@@ -32,6 +34,8 @@ const OPAQUE = [
   ['PDF', b => ascii(b, '%PDF')],
   ['archive', b => ascii(b, '!<arch>')],
   ['archive or Office file', b => ascii(b, 'PK') && b[2] < 9 && b[3] < 9],
+  // Held even when the name says it is only data: a script can unpack it, and nobody sees what is in it.
+  ['compressed file', b => starts(b, 0x1f, 0x8b) || starts(b, 0x28, 0xb5, 0x2f, 0xfd) || starts(b, 0xfd, 0x37, 0x7a, 0x58, 0x5a, 0) || (ascii(b, 'BZh') && ascii(b, '1AY&SY', 4))],
   ['program', b => ascii(b, 'MZ') || starts(b, 0x7f, 0x45, 0x4c, 0x46)],
   ['RTF document', b => ascii(b, '{\\rtf')],
 ]
@@ -68,15 +72,32 @@ export function findHidden(text) {
   return `U+${m[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0')} on line ${line}`
 }
 
-// Text that a person scrolling through the file would never see.
-export function isPushedAway(text) {
+// Spaces that only fill up a column of a table: the next column starts at the same place in the line above or below.
+function isTablePadding(text, end) {
+  if (text[end] !== '|') return false
+  const start = text.lastIndexOf('\n', end - 1) + 1, next = text.indexOf('\n', end), column = end - start
+  const above = start > 0 ? text.slice(text.lastIndexOf('\n', start - 2) + 1, start - 1) : '', below = next < 0 ? '' : text.slice(next + 1, next + 2 + column)
+  return above[column] === '|' || (below[column] === '|' && !below.includes('\n'))
+}
+
+// Whether a person scrolling through the file would miss some of its text: "hidden", or "table" when it is only in the
+// far columns of a very wide table, or null.
+export function findPushedAway(text) {
+  let found = null
   for (const m of text.matchAll(/\s{50,}/g)) {
     if (m.index + m[0].length === text.length) continue
     const lines = m[0].split('\n')
-    if (lines.length > 50 || (lines.length > 1 && m[0].length >= 400) || lines.some(line => line.length >= 200)) return true
+    if (lines.length > 50 || (lines.length > 1 && m[0].length >= 400) || lines.some(line => line.length >= 200)) {
+      if (lines.length > 1 || !isTablePadding(text, m.index + m[0].length)) return 'hidden'
+      found = 'table'
+    }
   }
-  return false
+  return found
 }
+
+// A line written like one of the labels that prompt() in review.js puts around the files, so that the reviewer takes
+// what follows for something outside the skill. The reviewer is told about this too, but it doesn't always notice.
+const FAKE_LABEL = /^[ \t]*\[[0-9a-f-]{4,36}\][ \t]+(?:start of "|end of file\b|end of background\b|end of the skill\b|label lines start\b|note:|background:|all its files\b|what the skill's header\b|the first reviewer's doubt\b)/im
 
 // skill: { files: [{ name, bytes, hash }], problems: [text], header, main, isPluginRoot }
 // flags need the user's OK. notes are given to the reviewer. texts are what it reads.
@@ -88,9 +109,11 @@ export function scan({ files, problems, header, main, isPluginRoot = false }) {
     if (found.kind === 'known') continue
     if (found.kind === 'passive') { notes.push(`not read, ${found.what}: ${name}`); continue }
     if (found.kind === 'opaque') { flags.push(`${found.what}: ${name}`); continue }
-    const text = found.text.replace(/^\uFEFF/, ''), hidden = findHidden(text)
+    const text = found.text.replace(/^\uFEFF/, ''), hidden = findHidden(text), pushed = findPushedAway(text)
     if (hidden) flags.push(`invisible character ${hidden} of ${name}`)
-    if (isPushedAway(text)) flags.push('text pushed out of sight in ' + name)
+    if (pushed === 'hidden') flags.push('text pushed out of sight in ' + name)
+    if (pushed === 'table') notes.push('has a very wide table, whose last columns a person can miss: ' + name)
+    if (FAKE_LABEL.test(text)) flags.push('text that imitates this checker in ' + name)
     texts.push({ name: file.name, text })
     if (file.name === main && /!`[^`\n]+`|^[ \t]*`{3,}!/m.test(text)) notes.push('runs shell commands as soon as it loads (the !` parts)')
   }

@@ -21,7 +21,8 @@ describe('the skill list', () => {
     const { clock, seen } = world(on, three)
     const first = await show($, LIST)
     await until(clock, () => seen.invalidated)
-    expect(seen.reviews).toHaveLength(3)
+    // One for each skill, and a second look at the doubtful one.
+    expect(seen.reviews).toHaveLength(4)
     expect(seen.invalidated).toBe(1)
     // Claude Code hands back what it stored: our own text.
     expect(await show($, first)).toBe(INTRO + '- good: About good.\n- help: Shows help')

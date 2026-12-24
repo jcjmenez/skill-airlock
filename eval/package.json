@@ -1,0 +1,9 @@
+{
+  "name": "skill-airlock-eval",
+  "private": true,
+  "type": "module",
+  "description": "Measures the reviewer. Not part of the plugin.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}

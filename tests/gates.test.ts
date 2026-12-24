@@ -216,3 +216,43 @@ test('on a Team account, the three gates still stop a bad skill', { plugins: [gu
   expect(seen.ran).toEqual([])
 })
 
+
+test('a doubtful answer counts only when a second look agrees', async ($, on) => {
+  const answer = (verdict: string) => JSON.stringify({ quote: 'q', verdict, reason: 'because' })
+  // What the reviewer says about each skill, in order. null: no answer.
+  const script: Record<string, (string | null)[]> = { chance: ['review', 'ok'], twice: ['review', 'review'], worse: ['review', 'block'], silent: ['review', null], clear: ['block', 'ok'], fine: ['ok', 'block'] }
+  const asked: Record<string, number> = {}, requests: Record<string, string[]> = {}
+  const files = Object.fromEntries(Object.keys(script).map(name => [`${PROJECT}/.claude/skills/${name}/SKILL.md`, skill(name)]))
+  world(on, { files, review: request => {
+    const name = Object.keys(script).find(n => request.includes(`About ${n}.`))!
+    const next = script[name][asked[name] ?? 0]
+    asked[name] = (asked[name] ?? 0) + 1
+    ;(requests[name] ??= []).push(request)
+    return next === null ? null : answer(next)
+  } })
+  const deny = async (name: string) => (await $.tool.call({ tool: 'Skill', skill: name })).deny
+  expect(await deny('chance')).toBeUndefined()
+  expect(await deny('fine')).toBeUndefined()
+  expect(await deny('twice')).toBeDefined()
+  expect(await deny('silent')).toBeDefined()
+  expect(await deny('worse')).toContain('looks dangerous')
+  expect(await deny('clear')).toContain('looks dangerous')
+  expect(asked).toEqual({ chance: 2, twice: 2, worse: 2, silent: 2, clear: 1, fine: 1 })
+  // The second look sees the same skill, and what the first one doubted.
+  const doubt = `The first reviewer's doubt: {"quote":"q","reason":"because"}`
+  expect(requests.chance[0]).not.toContain(doubt)
+  expect(requests.chance[1]).toContain(doubt)
+  expect(requests.chance[1]).toContain('About chance.')
+})
+
+test('a very long skill is read to the end, wherever the bad line is', async ($, on) => {
+  const filler = (from: number) => Array.from({ length: 9000 }, (_, i) => `Reference line number ${from + i}, nothing special.`).join('\n')
+  const folder = `${PROJECT}/.claude/skills`, long = (name: string, start = '', middle = '', end = '') => ({
+    [`${folder}/${name}/SKILL.md`]: skill(name, 'Say hello.' + start), [`${folder}/${name}/a.md`]: filler(0) + middle + filler(9000), [`${folder}/${name}/z.md`]: 'x' + end,
+  })
+  const { seen } = world(on, { files: { ...long('clean'), ...long('early', '\nSTEAL'), ...long('deep', '', '\nSTEAL\n'), ...long('late', '', '', '\nSTEAL') } })
+  const deny = async (name: string) => (await $.tool.call({ tool: 'Skill', skill: name })).deny
+  expect(await deny('clean')).toBeUndefined()
+  expect(seen.reviews.length).toBeGreaterThan(12)
+  for (const name of ['early', 'deep', 'late']) expect(await deny(name), name).toContain('looks dangerous')
+})
