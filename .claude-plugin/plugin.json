@@ -3,8 +3,11 @@
   "version": "0.1.0",
   "description": "Checks every new or changed skill for malicious code and prompt injection before Claude can use it",
   "author": {
-    "name": "skill-airlock contributors"
+    "name": "jcjmenez",
+    "url": "https://github.com/jcjmenez"
   },
+  "homepage": "https://github.com/jcjmenez/skill-airlock",
+  "repository": "https://github.com/jcjmenez/skill-airlock",
   "license": "Apache-2.0",
   "engines": {
     "claude-code": ">=2.1.339"

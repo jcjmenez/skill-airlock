@@ -1,0 +1,14 @@
+{
+  "name": "skill-airlock",
+  "description": "skill-airlock, a plugin that checks skills before Claude uses them",
+  "owner": {
+    "name": "jcjmenez",
+    "url": "https://github.com/jcjmenez"
+  },
+  "plugins": [
+    {
+      "name": "skill-airlock",
+      "source": "./"
+    }
+  ]
+}

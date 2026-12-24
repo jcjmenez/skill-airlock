@@ -105,7 +105,7 @@ describe('fixed rules', () => {
     const words = (length: number) => 'word '.repeat(Math.ceil(length / 5)).slice(0, length)
     const most = scan({ files: [file('SKILL.md', words(LIMITS.reviewBytes / 2)), file('more.md', words(LIMITS.reviewBytes / 2))], problems: [], header, main: 'SKILL.md' })
     expect(most).toMatchObject({ isTooLong: false, flags: [] })
-    expect(split(most.texts).length).toBeLessThanOrEqual(20)
+    expect(split(most.texts).length).toBeLessThanOrEqual(75)
     const long = scan({ files: [file('SKILL.md', words(LIMITS.reviewBytes / 2)), file('more.md', words(LIMITS.reviewBytes / 2 + 1))], problems: [], header, main: 'SKILL.md' })
     expect(long.isTooLong).toBe(true)
     expect(long.flags[0]).toContain('too much to review')

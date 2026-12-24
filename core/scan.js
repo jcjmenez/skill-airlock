@@ -3,11 +3,11 @@ import { KNOWN_FILES } from './known-files.js'
 import { clean } from './text.js'
 
 // Raise this whenever a rule, a limit or the reviewer's prompt changes: every skill is then checked again.
-export const RULES_VERSION = 7
+export const RULES_VERSION = 8
 
-// reviewBytes is all the text of a skill together. Every part of it is read, about 20 requests at the most. Real skills
-// with a lot of reference pages come close to it.
-export const LIMITS = { files: 300, folders: 200, depth: 10, fileBytes: 1024 * 1024, reviewBytes: 1024 * 1024 }
+// reviewBytes is all the text of a skill together. Every part of it is read, about 70 requests at the most. That takes a
+// while, but only once for each version of a skill, and popular skills with a lot of reference pages do get that big.
+export const LIMITS = { files: 300, folders: 200, depth: 10, fileBytes: 1024 * 1024, reviewBytes: 4 * 1024 * 1024 }
 
 const starts = (bytes, ...head) => head.every((b, i) => b === null || bytes[i] === b)
 const ascii = (bytes, text, at = 0) => [...text].every((c, i) => bytes[at + i] === c.charCodeAt(0))

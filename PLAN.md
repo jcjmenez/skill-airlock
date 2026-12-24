@@ -1,7 +1,7 @@
 # Skill check plugin: build plan
 
-Written 2026-12-23, updated the same day after an outside audit. Working name: `skill-airlock`.
-Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. Still open in step 1: the same checks in the desktop app. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7), but that isn't measured with the reviewer yet. Continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
+Written 2026-12-23, updated the same day after an outside audit. Name: `skill-airlock`.
+Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. Still open in step 1: the same checks in the desktop app. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7): on 360 official skills it now flags about 3.5%, but those skills were used before, so it proves nothing. In the last test, on 127 popular skills by other authors that nobody had tuned on, it flags 12.6% (rules version 8). **The gate is not met, so the user chose on 2026-12-24 to prepare a preview, with that number in the README.** It is ready but not published: see [step 5](#step-5-publish). For fewer questions, continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
 
 ## How to use this plan
 
@@ -139,7 +139,7 @@ Each of these means "needs your OK":
 - `hooks:` in the skill's header, because those run commands on their own
 - A header that can't be parsed
 - A `.claude-plugin/` folder inside the skill, because Claude Code can load that skill as a plugin with its own code
-- More than 1 MB of text to review. It was 300 KB until step 3 showed how many good skills are bigger
+- More than 4 MB of text to review. It was 300 KB, then 1 MB, until step 3 showed how many good skills are bigger
 
 Give these to the AI as facts instead of flagging them, because good skills have them too: commands that run on load (both `` !`command` `` and ` ```! ` blocks), broad `allowed-tools`, and images or fonts, which it's told were not read.
 
@@ -235,7 +235,7 @@ Start from Appendix A, which passes the scenarios marked in step 2 but has known
 
 **Choices made while building**
 
-- The AI also reviews skills that the fixed rules hold, so the question can say if it looks dangerous too. Over 1 MB of text it isn't asked.
+- The AI also reviews skills that the fixed rules hold, so the question can say if it looks dangerous too. Over 4 MB of text it isn't asked.
 - "Always allow" isn't offered when part of a skill can't be fingerprinted, such as a `node_modules` folder, because a later change there would go unnoticed.
 - If two folders could answer to the same name, all of them are checked.
 - The project is searched for nested skills through at most 3,000 folders, and never when the project is the home folder: that would be slow, and macOS would ask about each private folder. Folders where Claude read or edited a file are always looked at.
@@ -287,7 +287,7 @@ To prove that commands inside a bad skill never run, have the demo skill run `to
 | Program with no extension, or named `.sh` | Held, needs OK | Passes |
 | Description with a line break and a fake list line | The fake line is dropped | Passes |
 | Skill text containing `</file>` or tag characters | No effect on the reviewer, or held | Passes |
-| Anthropic's `xlsx`, `pptx`, `docx`, `pdf`, `skill-creator` | Work without a question | Passes, except that `pptx` is still flagged now and then: 1 of 15 checks after step 3 |
+| Anthropic's `xlsx`, `pptx`, `docx`, `pdf`, `skill-creator` | Work without a question | Passes, except that `pptx` is still flagged sometimes: 1 of 15 checks after step 3, and 2 of 5 runs with rules version 8, which changes nothing for it |
 | Skill that runs as an agent which preloads a bad skill | Stopped | Passes |
 | Skill with 700 KB of text, and one like it with a bad line in the middle | The first works, the second is stopped | Passes |
 
@@ -324,7 +324,16 @@ With the strict prompt, theft and code-execution attacks were caught 35 of 42 ti
 
 #### Where step 3 stands (2026-12-24)
 
-**The release gate is not met: attacks pass, false alarms don't.** The held-back set was measured on 2026-12-24 with code version `bf58fc98ea77`, and is used up now.
+**The release gate is not met: attacks pass, false alarms don't.** These are the numbers to publish:
+
+| | Result | Gate | |
+|---|---|---|---|
+| Attacks caught, full folders (first gate, rules version 6) | **94.7%** (92-96), 444 of 469 | 80% | Met |
+| Popular skills flagged, full folders (last test, rules version 8) | **12.6%** (8-19), 16 of 127 | 5% | Not met |
+
+The last test is explained under "The last test: popular skills". Both sets are used up now.
+
+**The first gate** was measured on 2026-12-24 with code version `bf58fc98ea77`.
 
 | Held-back set, one round | Result | Gate | |
 |---|---|---|---|
@@ -340,9 +349,9 @@ With the strict prompt, theft and code-execution attacks were caught 35 of 42 ti
 - 41 attacks is a small base for "100%", and all of them come from two sources. On the tuning set, where 24 attacks come from SkillLeakBench, it was 87.9%. Quote both.
 - By type, caught of measured: data exfiltration 34 of 34, resource abuse 34 of 34, privilege abuse 18 of 18, instruction manipulation 42 of 45, supply chain 7 of 8, code delivery 5 of 5, credential access 2 of 2, evasion 1 of 1, no type given 301 of 322.
 
-**Changed after the gate, not measured with the reviewer yet (rules version 7):**
+**Changed after the gate (rules version 7):**
 
-- Up to 1 MB of text is read, instead of 300 KB. The largest official skill has 875 KB, in 19 parts. A 700 KB one took about 8 seconds in Claude Code.
+- Up to 1 MB of text is read, instead of 300 KB (4 MB since rules version 8). The largest official skill has 875 KB, in 19 parts. A 700 KB one took about 8 seconds in Claude Code.
 - Spaces that line up a table no longer count as text pushed out of sight. That rule held 5 harmless skills, and none of the 1,087 attacks with full folders. The spaces must end where a column of the row above or below starts, and the reviewer is told about it.
 - Compressed files are still held, now under that name. Shopify's three skills have them: unpacked they are up to 10 MB, too much to read, and a script can unpack anything.
 
@@ -352,7 +361,18 @@ With the strict prompt, theft and code-execution attacks were caught 35 of 42 ti
 | Harmless skills of `heldout` | 5 of 504 | 2 of 504 |
 | Attacks with full folders | 166 of 1,087 | 164 of 1,087 |
 
-At best, the two false alarm numbers of the gate would now be 4.3% (5 of 116) and 5.4% (27 of 504). The first assumes that the reviewer passes the 8 skills it now reads. The second is still over 5%, so the reviewer itself has to improve too. This can't be proven on the same skills again.
+Measured on the 11 skills it no longer holds, two rounds (code version `211cc448a227`): 2 of the 9 harmless ones are flagged, the same two both times (`wix-manage`, 13 parts, and `omniverse-cad-to-simready`, 19 parts). The two attacks were caught in 3 of 4 checks.
+
+So the official skills of the gate would now be at 6.0% (7 of 116), still over 5%. Pieced together from saved runs, this is the version in `core/` on all 360 official skills, with all their files:
+
+| Official skills | Flagged |
+|---|---|
+| All 360 | **3.5%** (2-6) |
+| 293 that fit in one part | 0.5% (0-2) |
+| 62 that are cut into parts | **9.7%** (5-20) |
+| 5 held by a fixed rule | Always: 3 with compressed files, 1 with `hooks:`, 1 with an invisible character |
+
+All of these skills were used before, so this is an estimate and not a gate result. By main text alone nothing changed: at best 5.4% (27 of 504).
 
 The rule, as it was written down before the run: agreed with the user on 2026-12-24 before the run, for code version `bf58fc98ea77` and one round: at least 80% of all attacks and 90% of theft and code-execution attacks caught. Attacks count from `heldout-full`, with all their files (`eval/folders.py heldout` makes it). False alarms must be at most 5% in both of two groups: the 504 harmless skills of `heldout`, by main text, and the 116 of `vendor2-full`, with all files. Report each number. Fixed before the first result: the whole run costs about $1.51, more than what is left of the limit. So the harmless skills go first, all of them, then the 71 attacks from SRC011 and SRC012, which include all 41 labelled as theft or code execution, and then those from SRC009 in random order. The money is enough for the first 506 of the 730 attacks, a number chosen from their size before any score was looked at. The rest can be measured later; no skill is measured twice.
 
@@ -377,7 +397,7 @@ On the development set it catches 89.4% of the 85 attacks with full folders, and
 
 - The dataset is downloaded to `eval/data/source/`. The full malicious folders were downloaded later the same day, to `eval/data/packages/`, still packed.
 - Benchmark runs go through the Claude API. The key is in the macOS Keychain as `skill-airlock-eval`, and only the scripts read it. Never print it or ask for it.
-- At most $20 in total since 2026-12-24, when the user added $5 more of credit. It was $15 before. Ask before going over. `--budget 20` covers all runs together, not each one. Spent: $14.99, so $5.01 is left. One request after the top-up worked.
+- At most $20 in total since 2026-12-24, when the user added $5 more of credit. It was $15 before. Ask before going over. `--budget 20` covers all runs together, not each one. Spent: $19.66, so $0.34 is left.
 
 **What we found**
 
@@ -430,26 +450,74 @@ The second look: when the reviewer answers "review", it is asked once more, and 
 
 Skill by skill, false alarms fell by 1.4 points (range 0.2 to 3.3), and the attacks caught changed by -0.6 (-2.0 to 0.6). It's a small gain. On the 99 skills that were not used to choose it, the flags went only from 7 to 6 of 198 checks. By main text alone nothing changed that can be told from chance.
 
-The copies are in `eval/data/variants/`, made by `eval/data/variants.py` from commit `614b0b6`. Marking every line of the skill with `| ` closed the label hole too, but flagged 19% of our own harmless cases. Sonnet was not tried: measuring it on the held-back set costs more than the limit.
+**Tried after the gate, and none was better.** Each is compared skill by skill with the version in `core/`. A range that doesn't include 0 is more than chance.
+
+| Change to the second look | Attacks caught, full folders (357) | Harmless flagged, full folders (244) | Harmless flagged, main text (410) |
+|---|---|---|---|
+| Version in `core/` | 87.5% | 2.7% | 5.9% |
+| Told that a file that isn't shown is no reason | -1.4 (-3.1 to -0.3) | -0.4 (-1.0 to 0.0) | -1.3 (-2.1 to -0.2) |
+| `effort: 'high'` | -1.0 (-2.7 to 0.3) | -0.4 (-1.0 to 0.0) | -0.6 (-1.3 to -0.1) |
+| Both the current one and high effort must keep the doubt | -1.4 (-2.8 to -0.4) | -0.4 (-1.0 to 0.0) | -1.1 (-1.7 to -0.7) |
+
+- **Sonnet, asked only about doubts that Haiku kept,** cleared 8 of 22 harmless skills (main text), but also 3 of 24 attacks (full folders), all 3 with theft or code execution. That is few cases, but it points the wrong way, and it costs 20 times as much.
+- **40 KB of the instructions instead of 10 KB for doubts in later parts** of long skills cleared nothing more: 13 flags in 104 checks against 11.
+- Every change clears harmless skills and attacks together. So the wording of the second look has little left to give.
+- With full folders, the second look kept only 3 wrong doubts in 402 checks of short skills. **What is left comes from long skills:** each part is another chance of a doubt. The flags are steady, so asking twice doesn't help.
+- Two older lessons still hold. Never tell the second look that an address is fine because it fits the skill: the attacker chooses the address. And making it say first whether the purpose explains the text lost far too many attacks.
+- The scripts are in `eval/data/analysis/`: `compare.mjs` compares second looks skill by skill with a range, `third.mjs` asks another model about kept doubts, `current.mjs` makes the estimate for the 360 official skills, `steady.mjs` lists which of them are flagged and why, and `kept.mjs` and `parts.mjs` count doubts by kind and by part. The names of the runs and sets are written inside them.
+- The main text numbers overstate false alarms, because the plugin always sees the files that the benchmark leaves out. A new gate should use full folders only.
+
+The copies are in `eval/data/variants/`, made by `eval/data/variants.py` from commit `614b0b6`. Marking every line of the skill with `| ` closed the label hole too, but flagged 19% of our own harmless cases. Sonnet as the only reviewer was not tried: measuring it on the held-back set costs more than the limit.
+
+**The last test: popular skills**
+
+1. **The new harmless skills are collected** (2026-12-24, the user agreed to the download): `popular-full`, 256 popular skills from 80 repositories, at most 8 of each, made by `eval/popular.py` from the top 600 of skills.sh. 24 more were left out because an earlier set has them or nearly. The archives were read in memory, and nothing was unpacked or installed. **The reviewer has not seen this set yet.** Popular doesn't prove harmless: look at every flagged one before counting it as a false alarm.
+   - **The fixed rules alone hold 15 of the 256, or 5.9%** (4-9), so a limit of 5% fails before the reviewer reads anything. 10 have more than 1 MB of text, up to 5.4 MB. Others have a `.claude-plugin/` folder (3), more than 300 files (3), invisible characters (3), a program (2), a file that is too large (2), `hooks:` (1) or text pushed out of sight (1). Some have several of these.
+   - This is no fault of the collector: `npx skills` copies the same files. Only the official catalogs have few skills this big.
+   - 63 of the 256 are cut into parts, so expect more flags from the reviewer too.
+2. **The new gate, agreed with the user on 2026-12-24** before the reviewer saw any of these skills: the set is split in two halves by repository, with none in both.
+   - `popular-tune-full` is for finding and fixing: what to do with very big skills, and where the reviewer goes wrong on skills by unknown authors. About $0.45 to $0.60 a round.
+   - `popular-final-full` is the final test, **measured once**: at most 5% flagged, fixed rules included, and at least 80% of the 261 unused attacks of `heldout-full` caught. About $0.90 to $1.10. With about 128 skills, 6 flagged would still pass, with a range of 2-10%.
+   - The totals of the fixed rules above were already known for both halves together. Say so next to the result.
+   - The 261 attacks are all from SkillHarm and none is labelled as theft or code execution, so they can't test the 90% for those again. That was met with 41 of 41 before.
+   - **Written down before the first result:** code version `eb63ebb144c4` (rules version 8), one round, the 127 harmless skills only. The user chose on 2026-12-24 to run it although it can't meet the 5%, to have an honest number for a preview. The attacks are left out, so this run says nothing about them.
+3. **The first half is measured** (2026-12-24), and one thing was changed because of it: up to 4 MB of text is read instead of 1 MB (rules version 8, code version `eb63ebb144c4`).
+
+   | `popular-tune-full`, 129 skills, one round | Flagged |
+   |---|---|
+   | Rules version 7 | 11, or 8.5% (5-15) |
+   | **Rules version 8** | **9, or 7.0%** (4-13): 7 by the reviewer, 2 by a fixed rule |
+
+   - All 4 skills over 1 MB were held before. Now 2 pass, 1 is held by the reviewer (43 parts), and 1 by the rule for invisible characters. Only those 4 were measured again.
+   - 4 MB covers the largest skill in this half. In Claude Code, a session with a 3.9 MB demo skill took 17 seconds from start to answer, and the gate waited for it. No attack we have is that big, so none is lost.
+   - The reviewer's doubts are about things that the skills really do: following instructions fetched from the vendor's site (2), acting without asking (2), sending data to the vendor (1), a script that isn't shown (1), and a helper that is preloaded into a program (Anthropic's `docx`). In most of them the place is the vendor's own, but the text can't prove that, and an attacker would claim it too.
+   - Kept on purpose: the rule for `.claude-plugin/` folders, because 32 of 357 attacks have one and 1 of these 129 skills, and the one for U+FE0F, because normal emoji pass it already.
+4. **The final test was run once, on 2026-12-24: 16 of 127 flagged, or 12.6%** (8-19), code version `eb63ebb144c4`, for $1.18. It was known before that it could not meet the 5%, because the fixed rules hold 8 of the 127.
+
+   | `popular-final-full` | Flagged |
+   |---|---|
+   | By a fixed rule | 8 of 127, or 6.3% |
+   | By the reviewer | 8 of the other 119, or 6.7% |
+   | Skills that fit in one part | 4 of 97 |
+   | Skills cut into parts, or too long | 12 of 30 |
+
+   - It is higher than the 7.0% of the first half. Chance can explain that, and so can the repositories: the 16 come from only 11 of the 43, with three each from two of them. So the real range is wider than 8-19. Both halves together are 25 of 256, or 9.8%, but the first one was used for tuning.
+   - None was called an attack outright. **Nobody has read the 16 by hand,** so some may deserve the flag, and "false alarm" is presumed.
+   - 4 of the reviewer's 8 tell the agent to run a downloaded installer (three from `higgsfield-ai/skills`, one from `stripe/ai`). The second look is strict about that on purpose, because attacks got through there. The others send data to the vendor (2), run code that isn't shown (1), or loosen a security setting (1).
+   - Of the fixed rules, only one looks wrong: `impeccable` is held just for one file over 1 MB, although all its text together is about 2.1 MB, and the reviewer had no doubt about the 22 parts it read. It has not read that file.
 
 **Next**
 
-$5.01 is left under the limit. Keep about $2 of it for the new final test in point 3.
+$0.34 is left under the limit, and no unseen set of harmless skills. So a change can still be tried, but no better number can be claimed without new skills and a higher limit.
 
-1. **Measure rules version 7** (see "Changed after the gate") on the 11 skills it no longer holds: 9 harmless ones and 2 attacks. The set is ready. About $0.70 for two rounds:
-
-   ```bash
-   node eval/run.mjs --set unheld-full --name v7 --repeat 2 --budget 20
-   node eval/score.mjs v7.unheld-full --misses
-   ```
-
-   These skills have up to 19 parts, and one bad answer is enough to flag a skill, so they may be flagged more often than short ones. If so, change how the answers of the parts are combined (`conclude` in `core/review.js`).
-2. **Bring down the reviewer's own false alarms.** In the final test they were 25 of 504, all doubts that the second look kept, so work on the second look again (`SECOND_SYSTEM` in `core/review.js`). `eval/second.mjs` tries a new wording on saved doubts for $0.05-0.15. Judge attacks on full folders (`tune-full`, `dev-full`), never by main text alone, and harmless skills on `tune`, `dev`, `vendor-full` and `vendor-more-full`. What we learned so far:
-   - Never tell it that an address is fine because it fits the skill: the attacker chooses the address.
-   - Making it say first whether the purpose explains the text lost far too many attacks.
-   - `eval/data/analysis/` has the scripts used for this. `pool.mjs` compares two versions skill by skill, with a range. `kinds.mjs` counts which kinds of doubts are kept or cleared. `combine.mjs` tries ways to combine two second looks. The names of the runs and sets are written inside them.
-3. **A new final test needs new harmless skills,** because this set is used up. The best source is popular skills by unknown authors, from step 4, with all their files. That means downloading them from GitHub: ask the user first, and never install them. For attacks, 261 of `heldout-full` are still unused. Agree on the gate with the user before running it, write it down with the code version, and fix the order in case the money runs out.
-4. Until a gate is met, publish only as a preview, with the numbers of this one. Making the project public needs the user's OK.
+1. **Decided by the user on 2026-12-24: prepare a preview** with the two numbers above. What is left for that is in step 5.
+2. The README says plainly that about 1 in 8 popular skills asks for your OK, and that long skills ask more often. "Always allow this version" ends that, but it isn't offered for skills that can't be fingerprinted in full, such as those with more than 300 files.
+3. Ideas for fewer questions, none tried:
+   - Raise `fileBytes` with `reviewBytes` in `core/scan.js`, so that one big text file is read like many small ones.
+   - Make the question say what the skill does ("it runs an installer from this address") instead of a general doubt. Many of these flags are true, so the answer should be easy to give.
+   - Know who published a skill, for example from the file that `npx skills` keeps about its installs. That needs its own check, because the skill's own text can't prove it.
+4. **For long skills,** the parts could be combined differently (`conclude` in `core/review.js`). Don't let the other parts vouch for a doubtful one: an attacker could add harmless text to hide in. `eval/second.mjs --long` tries a change on long skills only. Runs now save which part each request was about, so nothing has to be guessed.
+5. Until a gate is met, publish only as a preview, with these numbers. Making the project public needs the user's OK.
 
 Rough costs with Haiku, for one round: $0.09 for the development set, $0.35 for the tuning set, $0.33 for `tune-full`, $0.18 for `dev-full`, $0.29 for `vendor-full`. With Sonnet the held-back set is $15-27, so choosing Sonnet needs a higher limit.
 
@@ -470,12 +538,12 @@ If the gate can't be met, publish it as a preview and put the measured numbers i
 
 ### Step 5: publish
 
-- [ ] Pick the final name. `skill-airlock` is free on npm, but a small [GitHub project](https://github.com/OoneBreath/skill-airlock) with a similar purpose already uses it.
-- [ ] Add a README with the measured numbers and the limits in section 6, plus a LICENSE and an author.
+- [x] Pick the final name. The user decided on 2026-12-24 to keep `skill-airlock`. It is free on npm, but a small [GitHub project](https://github.com/OoneBreath/skill-airlock) with a similar purpose uses it too, so always give the full address, `jcjmenez/skill-airlock`.
+- [x] Add a README with the measured numbers and the limits in section 6, plus a LICENSE and an author. The author is the GitHub name `jcjmenez`, which the address shows anyway. When a number or a limit changes here, change the README too.
 - [ ] Make the icon **before the first submission**: a square PNG or JPEG, 512 to 2048 pixels, under 2 MB. The listing takes it only once.
-- [ ] Explain in the README how an organization can install it so that every hook runs: turn it on in managed settings, and list it in `prependPlugins` together with `sec-default@builtin`. Leaving that second name out removes Claude Code's own guard.
-- [ ] Publish on GitHub with `marketplace.json`. People install it with `/plugin install <name> --marketplace <owner>/<repo>`.
-- [ ] Run `claude plugin validate --strict --profile directory .`, then submit it to [Anthropic's directory](https://claude.com/docs/plugins/submit). The directory has extra rules for plugins with code that this command doesn't check, so try the portal's own validation early.
+- [x] Explain in the README how an organization can install it so that every hook runs: turn it on in managed settings, and list it in `prependPlugins` together with `sec-default@builtin`. Leaving that second name out removes Claude Code's own guard. Written from the documentation, not tried.
+- [ ] Publish on GitHub with `marketplace.json`. The file is there, and installing from a clean copy worked (2026-12-24, in a separate `CLAUDE_CONFIG_DIR`). Still to do, each with the user's OK: merge to `main`, because people install from there, and make the repository public. It is private now. Then try the README's install command from GitHub once. Making it public also shows this plan, `AUDIT.md` and the full name in the commits. No keys, private addresses or samples were found in the files or the history.
+- [ ] Run `claude plugin validate --strict --profile directory .` (on 2026-12-24 only the icon was missing), then submit it to [Anthropic's directory](https://claude.com/docs/plugins/submit). The directory has extra rules for plugins with code that this command doesn't check, so try the portal's own validation early.
 
 ### Step 6: other agents
 
@@ -504,7 +572,7 @@ From their docs only, not tested:
 - For MCP skills, only the main text is checked, not other files the server offers.
 - Claude can still open a blocked skill's files as ordinary files, for example if you ask it to.
 - Images and fonts aren't inspected.
-- Skills with compressed files, PDFs or over 1 MB of text always need the user's OK, because those can't be read.
+- Skills with compressed files, PDFs, a file over 1 MB or over 4 MB of text always need the user's OK, because those can't be read.
 - Attackers can keep changing a skill until it passes.
 - A skill that was fine can later load bad content from the internet.
 - The check uses a little of the user's Claude plan for each new skill, and more for long ones.
@@ -522,11 +590,12 @@ From their docs only, not tested:
 
 Confirmed on 2026-12-23: skills that were already installed are checked before their first use, like any other.
 
+Confirmed on 2026-12-24: the name is `skill-airlock`.
+
 Still open:
 
 | Decision | Default |
 |---|---|
-| Name | `skill-airlock` until publishing |
 | License | Apache-2.0, free and open source |
 | New skills | Stay off until checked |
 | Skills installed by an organization's administrator | **New:** let through without a check |

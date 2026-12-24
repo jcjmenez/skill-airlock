@@ -139,7 +139,9 @@ export function makeHost(calls, sample = {}) {
     ui: { log() {} },
     model: {
       complete: async request => {
-        const params = toApi(request), call = { model: params.model }
+        const params = toApi(request), lines = request.prompt.split('\n')
+        // Which part of the skill this was about, and whether it was the second look. Both lines are the checker's own.
+        const call = { model: params.model, part: Number(/This is part (\d+) of \d+ of one skill\.$/.exec(lines[0])?.[1] ?? 1) - 1, isSecond: lines.at(-1).includes('Settle the doubt now.') }
         calls.push(call)
         try {
           const { reply, dollars, ms, text } = await send(params, request.timeoutMs)
