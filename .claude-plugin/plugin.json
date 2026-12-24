@@ -1,0 +1,12 @@
+{
+  "name": "skill-airlock",
+  "version": "0.1.0",
+  "description": "Checks every new or changed skill for malicious code and prompt injection before Claude can use it",
+  "author": {
+    "name": "skill-airlock contributors"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "claude-code": ">=2.1.339"
+  }
+}

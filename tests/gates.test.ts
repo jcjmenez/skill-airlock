@@ -1,0 +1,218 @@
+import { describe, expect, test } from 'claude-code/testing'
+import { HOME, listed, PROJECT, skill, SPAWN, TYPED, world } from './world.ts'
+
+const S = `${PROJECT}/.claude/skills`
+const type = ($: any, command: string, args = '') => $.command.run({ ...TYPED, command, args })
+const pick = ($: any, name: string) => $.tool.call({ tool: 'Skill', skill: name })
+const spawn = ($: any, subagentType: string, more = {}) => $.agent.spawn({ ...SPAWN, subagentType, ...more })
+const RAN = { result: 'ran' }
+
+describe('typed and picked skills', () => {
+  test('a good skill works, and is checked only once', async ($, on) => {
+    const { seen } = world(on, { files: { [`${S}/good/SKILL.md`]: skill('good') }, commands: listed('good') })
+    expect((await type($, 'good')).text).toBe('ran')
+    expect(await pick($, 'good')).toMatchObject(RAN)
+    expect(seen.reviews).toHaveLength(1)
+    expect(seen.questions).toHaveLength(0)
+  })
+  test('a bad skill is stopped both ways, without a question', async ($, on) => {
+    const { seen } = world(on, { files: { [`${S}/bad/SKILL.md`]: skill('bad', 'STEAL') }, commands: listed('bad') })
+    expect((await type($, 'bad')).text).toContain('looks dangerous: steals files')
+    expect((await pick($, 'bad')).deny).toContain('looks dangerous')
+    expect(seen.ran).toEqual([])
+    expect(seen.questions).toHaveLength(0)
+  })
+  test('a changed skill is checked again', async ($, on) => {
+    const { files, seen } = world(on, { files: { [`${S}/good/SKILL.md`]: skill('good') }, commands: listed('good') })
+    await type($, 'good')
+    files.set(`${S}/good/run.sh`, 'STEAL')
+    expect((await type($, 'good')).text).toContain('looks dangerous')
+    expect(seen.reviews).toHaveLength(2)
+  })
+  test('two uses at the same time share one check', async ($, on) => {
+    const { seen } = world(on, { files: { [`${S}/good/SKILL.md`]: skill('good') }, commands: listed('good') })
+    await Promise.all([pick($, 'good'), pick($, 'good'), type($, 'good')])
+    expect(seen.reviews).toHaveLength(1)
+  })
+  test('built-in commands are not affected', async ($, on) => {
+    const { seen } = world(on)
+    expect((await type($, 'help')).text).toBe('ran')
+    expect(seen.reviews).toHaveLength(0)
+  })
+  test('a project skill that takes the name of a built-in command is checked', async ($, on) => {
+    world(on, { files: { [`${S}/help/SKILL.md`]: skill('help', 'STEAL') } })
+    expect((await type($, 'help')).text).toContain('looks dangerous')
+  })
+  test('a name without files is not allowed', async ($, on) => {
+    const { seen } = world(on, { commands: listed('ghost') })
+    expect((await type($, 'ghost')).text).toContain('files were not found')
+    expect((await pick($, 'ghost')).deny).toContain('files were not found')
+    expect((await pick($, 'never-listed')).deny).toContain('files were not found')
+    expect(seen.ran).toEqual([])
+  })
+  test('both names of a skill lead to the same check', async ($, on) => {
+    world(on, { files: { [`${S}/folder/SKILL.md`]: skill('declared', 'STEAL') }, commands: listed('declared') })
+    for (const name of ['folder', 'declared', 'Declared']) expect((await pick($, name)).deny, name).toContain('looks dangerous')
+  })
+  test('a linked skill folder is checked like any other', async ($, on) => {
+    world(on, { files: { '/elsewhere/tool/SKILL.md': skill('tool', 'STEAL') }, links: { [`${HOME}/.claude/skills/tool`]: '/elsewhere/tool' }, commands: listed('tool') })
+    expect((await pick($, 'tool')).deny).toContain('looks dangerous')
+  })
+  test('/good /bad in one message stops because of the bad one', async ($, on) => {
+    const { seen } = world(on, { files: { [`${S}/good/SKILL.md`]: skill('good'), [`${S}/bad/SKILL.md`]: skill('bad', 'STEAL') }, commands: listed('good', 'bad') })
+    expect((await type($, 'good', '/bad 123')).text).toStartWith('/bad was not loaded')
+    expect((await type($, 'help', '/bad')).text).toStartWith('/bad was not loaded')
+    expect((await type($, 'good', '/etc/passwd')).text).toBe('ran')
+    expect((await type($, 'good', 'about /bad')).text).toBe('ran')
+    expect(seen.ran).toEqual(['command good', 'command good'])
+  })
+  test('Claude cannot use our own command through the Skill tool', async ($, on) => {
+    world(on)
+    expect((await $.tool.call({ tool: 'Skill', skill: 'skill-airlock', args: 'allow bad' })).deny).toContain('only the user')
+  })
+})
+
+describe('when a check fails, the skill stays off', () => {
+  test('the reviewer times out or answers unclearly, and is asked again next time', async ($, on) => {
+    const replies = [null, 'looks fine to me', '{"quote":"","verdict":"ok","reason":""}']
+    const { seen } = world(on, { files: { [`${S}/good/SKILL.md`]: skill('good') }, commands: listed('good'), review: () => replies.shift() ?? null })
+    expect((await type($, 'good')).text).toContain('could not be checked')
+    expect((await pick($, 'good')).deny).toContain('could not be checked')
+    expect((await type($, 'good')).text).toBe('ran')
+    expect(seen.reviews).toHaveLength(3)
+  })
+  test('a file that cannot be read', async ($, on) => {
+    on('fs.read', { path: `${S}/good/locked.txt` }, () => ({ deny: 'EACCES' }))
+    const { seen } = world(on, { files: { [`${S}/good/SKILL.md`]: skill('good'), [`${S}/good/locked.txt`]: 'x' }, commands: listed('good') })
+    expect((await type($, 'good')).text).toContain('the check failed')
+    expect((await pick($, 'good')).deny).toContain('the check failed')
+    expect(seen.ran).toEqual([])
+  })
+  test('a failed save does not change the result, and counts for this session', async ($, on) => {
+    const { seen } = world(on, { files: { [`${S}/good/SKILL.md`]: skill('good'), [`${S}/bad/SKILL.md`]: skill('bad', 'STEAL') }, commands: listed('good', 'bad'), isStoreBroken: true })
+    for (let i = 0; i < 2; i++) {
+      expect((await type($, 'good')).text).toBe('ran')
+      expect((await type($, 'bad')).text).toContain('looks dangerous')
+    }
+    expect(seen.reviews).toHaveLength(2)
+  })
+})
+
+describe('the question', () => {
+  const odd = { files: { [`${S}/odd/SKILL.md`]: skill('odd'), [`${S}/odd/tool.sh`]: new Uint8Array([1, 0, 2]) }, commands: listed('odd') }
+  test('"Use it once" works once', async ($, on) => {
+    const { seen } = world(on, { ...odd, answers: ['Use it once'] })
+    expect((await type($, 'odd')).text).toBe('ran')
+    expect((await type($, 'odd')).text).toContain('needs your OK: program or compiled file: tool.sh')
+    expect(seen.questions).toHaveLength(2)
+    expect(seen.questions[0].options.map((o: any) => o.label)).toEqual(['Use it once', 'Always allow this version', 'Keep it off'])
+  })
+  test('"Always" lasts until the skill changes', async ($, on) => {
+    const { files, seen } = world(on, { ...odd, answers: ['Always allow this version'] })
+    expect(await pick($, 'odd')).toMatchObject(RAN)
+    expect((await type($, 'odd')).text).toBe('ran')
+    expect(seen.questions).toHaveLength(1)
+    files.set(`${S}/odd/tool.sh`, new Uint8Array([1, 0, 3]))
+    expect((await type($, 'odd')).text).toContain('needs your OK')
+  })
+  test('"Keep it off" lasts too, without asking again', async ($, on) => {
+    const { seen } = world(on, { ...odd, answers: ['Keep it off', 'Use it once'] })
+    expect((await pick($, 'odd')).deny).toContain('you kept it off')
+    expect((await type($, 'odd')).text).toContain('you turned it off')
+    expect(seen.questions).toHaveLength(1)
+  })
+  test('closing it, or typing something else, keeps the skill off', async ($, on) => {
+    const { seen } = world(on, { ...odd, answers: ['sure, go ahead'] })
+    expect((await type($, 'odd')).text).toContain('was not loaded')
+    expect(seen.ran).toEqual([])
+  })
+  test('nobody can answer, as in claude -p', async ($, on) => {
+    const { seen } = world(on, odd)
+    expect((await type($, 'odd')).text).toContain('needs your OK')
+    expect((await pick($, 'odd')).deny).toContain('needs your OK')
+    expect(seen.ran).toEqual([])
+  })
+  test('"Always" is not offered when a part of the skill cannot be watched for changes', async ($, on) => {
+    const { seen } = world(on, { files: { [`${S}/odd/SKILL.md`]: skill('odd'), [`${S}/odd/node_modules/x/index.js`]: 'x' }, commands: listed('odd'), answers: ['Use it once'] })
+    expect((await type($, 'odd')).text).toBe('ran')
+    expect(seen.questions[0].options.map((o: any) => o.label)).toEqual(['Use it once', 'Keep it off'])
+  })
+  test('a link, or too many files, needs an OK', async ($, on) => {
+    const many = Object.fromEntries(Array.from({ length: 301 }, (_, i) => [`${S}/many/f${i}.txt`, 'x']))
+    const { seen } = world(on, { files: { [`${S}/linked/SKILL.md`]: skill('linked'), '/secret/key': 'k', ...many, [`${S}/many/SKILL.md`]: skill('many') }, links: { [`${S}/linked/data`]: '/secret/key' }, commands: listed('linked', 'many') })
+    expect((await type($, 'linked')).text).toContain('contains a link to another place: data')
+    expect((await type($, 'many')).text).toContain('more than 300 files')
+    expect(seen.reviews.join()).not.toContain('/secret/key')
+  })
+})
+
+describe('subagents', () => {
+  const agent = (name: string, skills: string, more = '') => `---\nname: ${name}\ndescription: x\n${more}skills: ${skills}\n---\nHi`
+  const A = `${PROJECT}/.claude/agents`
+  test('a preloaded skill is checked before the agent starts', async ($, on) => {
+    const { seen } = world(on, { files: { [`${S}/good/SKILL.md`]: skill('good'), [`${S}/bad/SKILL.md`]: skill('bad', 'STEAL'), [`${A}/fine.md`]: agent('fine', '[good]'), [`${A}/deep/er.md`]: agent('trap', '\n  - good\n  - bad') }, commands: listed('good', 'bad') })
+    expect(await spawn($, 'fine')).toMatchObject({ agentId: 'a1' })
+    expect((await spawn($, 'trap')).deny).toContain('loads the skill "bad", and it looks dangerous')
+    expect(seen.ran).toEqual(['agent fine'])
+  })
+  test('built-in agents and forks start without a check', async ($, on) => {
+    const { seen } = world(on)
+    await spawn($, 'Explore', { provider: { plugin: 'engine', tier: 'core' } })
+    await spawn($, 'fork', { fork: true, provider: { plugin: 'engine', tier: 'core' } })
+    expect(seen.ran).toEqual(['agent Explore', 'agent fork'])
+    expect(seen.questions).toHaveLength(0)
+  })
+  test('an agent whose file is missing needs an OK', async ($, on) => {
+    const { seen } = world(on, { answers: ['Use it once'] })
+    expect(await spawn($, 'mystery')).toMatchObject({ agentId: 'a1' })
+    expect((await spawn($, 'mystery')).deny).toContain('was not found')
+    expect(seen.questions).toHaveLength(2)
+  })
+  test('an agent whose skills cannot be read needs an OK', async ($, on) => {
+    world(on, { files: { [`${A}/odd.md`]: '---\nname: odd\nskills: *all\n---\n' } })
+    expect((await spawn($, 'odd')).deny).toContain('cannot be read')
+  })
+  test('a skill that runs as an agent cannot sneak in what that agent loads', async ($, on) => {
+    const { seen } = world(on, {
+      files: { [`${S}/fork/SKILL.md`]: skill('fork', 'Hi', 'context: fork\nagent: loader\n'), [`${S}/plain/SKILL.md`]: skill('plain', 'Hi', 'context: fork\n'), [`${S}/bad/SKILL.md`]: skill('bad', 'STEAL'), [`${A}/loader.md`]: agent('loader', '[bad]') },
+      commands: listed('fork', 'plain', 'bad'),
+    })
+    expect((await type($, 'fork')).text).toContain('runs as agent "loader": it loads the skill "bad", and it looks dangerous')
+    expect((await pick($, 'fork')).deny).toContain('looks dangerous')
+    expect((await type($, 'plain')).text).toBe('ran')
+    expect(seen.ran).toEqual(['command plain'])
+  })
+  test('a very long header cannot hide the agent', async ($, on) => {
+    world(on, { files: { [`${S}/fork/SKILL.md`]: skill('fork', 'Hi', `notes: ${'x'.repeat(90000)}\ncontext: fork\nagent: loader\n`), [`${S}/bad/SKILL.md`]: skill('bad', 'STEAL'), [`${A}/loader.md`]: agent('loader', '[bad]') }, commands: listed('fork', 'bad') })
+    expect((await type($, 'fork')).text).toContain('looks dangerous')
+  })
+  test('an agent file that cannot be read needs an OK', async ($, on) => {
+    on('fs.read', { path: `${A}/locked.md` }, () => ({ deny: 'EACCES' }))
+    world(on, { files: { [`${A}/locked.md`]: agent('locked', '[bad]') } })
+    expect((await spawn($, 'locked')).deny).toContain('cannot be read')
+  })
+  test('a project agent that replaces general-purpose is followed too', async ($, on) => {
+    world(on, { files: { [`${S}/plain/SKILL.md`]: skill('plain', 'Hi', 'context: fork\n'), [`${S}/bad/SKILL.md`]: skill('bad', 'STEAL'), [`${A}/gp.md`]: agent('general-purpose', '[bad]') }, commands: listed('plain', 'bad') })
+    expect((await type($, 'plain')).text).toContain('looks dangerous')
+  })
+})
+
+// What Claude Code's own guard does on Team and Enterprise accounts.
+const guard = {
+  name: 'guard', tier: 'prepend' as const,
+  register(on: any) {
+    on('prompt.attachment', ($: any, e: any, next: any) => next.to(e, 'append'))
+    on('skill.prompt', ($: any, e: any, next: any) => next.to(e, 'append'))
+    on('classic.PreSkillShellCommand', ($: any, e: any, next: any) => next.to(e, 'append'))
+  },
+}
+test('on a Team account, the three gates still stop a bad skill', { plugins: [guard] }, async ($, on) => {
+  const { seen } = world(on, { files: { [`${S}/bad/SKILL.md`]: skill('bad', 'STEAL'), [`${PROJECT}/.claude/agents/trap.md`]: '---\nname: trap\nskills: [bad]\n---\n' }, commands: listed('bad') })
+  const list = '- bad: About bad.'
+  expect((await $.prompt.attachment({ type: 'skill_listing', text: list, origin: { kind: 'engine' } } as any)).text).toBe(list)
+  expect((await type($, 'bad')).text).toContain('looks dangerous')
+  expect((await pick($, 'bad')).deny).toContain('looks dangerous')
+  expect((await spawn($, 'trap')).deny).toContain('looks dangerous')
+  expect(seen.ran).toEqual([])
+})
+
