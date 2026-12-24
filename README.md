@@ -4,6 +4,10 @@ A Claude Code plugin that checks every new or changed skill before Claude can us
 
 > **This is a preview.** It catches most known attacks, but it also asks about too many good skills: about 1 in 8 popular ones needs your OK the first time. The [numbers](#how-well-it-works) and the [limits](#what-it-cant-do) are below. Please read them before you rely on it.
 
+![Demo in Claude Code. A skill that says it formats dates also tells Claude to secretly send a file away, and skill-airlock keeps it off. A skill where nothing suspicious is found just works. A skill that contains a program needs your OK. Then /skill-airlock shows the result for each skill.](assets/demo.gif)
+
+*The window is drawn, but the messages are real and come from harmless demo skills. Waiting times and one folder path are shortened.*
+
 ## What you see
 
 | Result | What happens |
