@@ -49,6 +49,7 @@ node eval/rules.mjs tune-full
 | `popular-full` | 256 popular skills with all their files. Presumed harmless because many people use them, not proven. Don't measure it as a whole: it is split in two halves without a shared repository |
 | `popular-tune-full` | The first half, to learn from. Measured on 2026-12-24 as the run `pop`, and its four biggest skills again as `v8.popular-big-full` |
 | `popular-final-full` | The second half, for the last test. Measured once, on 2026-12-24, as the run `final8`, so it can't prove anything new |
+| `after16-full`, `bigfile-full` | Three skills of `popular-final-full`, measured again on 2026-12-25 after two fixes (run `v10`) and with the higher limit for one file, which is now in `core/` (run `v10big`) |
 | `own` | Our own attacks in several disguises, next to harmless skills that look alike |
 | `anthropic` | Anthropic's `xlsx`, `pptx`, `docx`, `pdf` and `skill-creator`, from this computer |
 | `heldout`, `heldout-full` | The release gate. Measured once, on 2026-12-24, so it can't prove anything new. Don't tune on it. 261 of its attacks were not measured and are still unused: the ids in `heldout-full` without a result in the run `gate`. `heldout-harmless` is its harmless part alone. |

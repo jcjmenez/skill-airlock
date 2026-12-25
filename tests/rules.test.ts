@@ -87,10 +87,16 @@ describe('fixed rules', () => {
     const result = scan({ files: [file('SKILL.md', table)], problems: [], header, main: 'SKILL.md' })
     expect(result.flags).toEqual([])
     expect(result.notes[0]).toContain('very wide table')
+    // The line under the head may be short, also when the table has a single row.
+    for (const under of ['|---|---|', '| :--- | ---: |']) {
+      expect(findPushedAway(table.replace(/\|-+\|-+\|/, under)), under).toBe('table')
+      expect(findPushedAway([row('Name', 'Use'), under, row('one', 'first')].join('\n')), under).toBe('table')
+    }
     // The reviewer still gets the far columns.
     expect(result.texts[0].text).toContain('second')
     for (const text of [
       `a${gap}| b`, `| a${gap}| b\n| c | d |`, `| a |\n| a${gap}| b\n| a |`, `${table}\nOne more${gap}thing`, `| x\n${gap}| b\n${gap}| c`, `| a${gap}| b\n\n| c${gap} | d`,
+      `| a${gap}| b\n|---|---|\n| c | d |`, `| a${gap}| b\n|---|---|`, `\n| a${gap}| b`, `|---|\n| a${gap}| b`, `| a${gap}| b\n|---|\n|---|\n| a${gap}| b`, `| a${gap}| b\nplain\n| a${gap}| b`,
     ]) expect(findPushedAway(text), text.replace(/ {9,}/g, '…')).toBe('hidden')
   })
   test('compressed files are held under their own name, whatever they are called', () => {
@@ -132,6 +138,11 @@ describe('fixed rules', () => {
     const result = scan({ files: [file('SKILL.md', 'x !`date` y')], problems: [], header: parseHeader('---\nallowed-tools: Bash\n---'), main: 'SKILL.md' })
     expect(result.flags).toEqual([])
     expect(result.notes).toHaveLength(2)
+  })
+  test('only what Claude Code really runs on load is reported as such', () => {
+    const notes = (text: string) => scan({ files: [file('SKILL.md', text)], problems: [], header, main: 'SKILL.md' }).notes.length
+    for (const text of ['!`date`', 'a\n!`date`', 'a\t!`date`', 'a\u00a0!`date`', '!`date\n`', '```!\ndate\n```', '  ```!\ndate\n```', '````!\ndate\n````', 'See ```!\ndate\n```']) expect(notes(text), JSON.stringify(text)).toBe(1)
+    for (const text of ['Sheet1!`A1`', '`Sheet1!`, then `A1`', '`!`date`', '(!`date`)', '~~~!\ndate\n~~~', '```bash !\ndate\n```', 'Done!']) expect(notes(text), JSON.stringify(text)).toBe(0)
   })
 })
 

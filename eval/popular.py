@@ -11,8 +11,9 @@ SAVED = DATA / "popular"
 LIST = SAVED / "list.json"
 PER_REPO = 8  # some repositories hold over 50
 MAX_ARCHIVE, MAX_UNPACKED = 400_000_000, 4_000_000_000
-# More than the fixed rules accept (1 MB a file, 300 files), so cutting here never changes a result.
-MAX_FILE, MAX_FILES = 1_100_000, 400
+# More than the fixed rules accept (4 MB a file, 300 files), so cutting here never changes a result. What was collected on
+# 2026-12-24 was cut at 1.1 MB, because the limit was 1 MB then.
+MAX_FILE, MAX_FILES = 4_200_000, 400
 AGENT = {"User-Agent": "Mozilla/5.0 (compatible; skill-eval/1.0)"}
 # What `npx skills` leaves out when it copies a skill (src/skills/hash.ts in vercel-labs/skills, 2026-12-24).
 NOT_COPIED_FILES, NOT_COPIED_FOLDERS = {"metadata.json"}, {".git", "__pycache__", "__pypackages__"}

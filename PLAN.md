@@ -1,13 +1,13 @@
 # Skill check plugin: build plan
 
 Written 2026-12-23, updated the same day after an outside audit. Name: `skill-airlock`.
-Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. The questions also work in the desktop app, from all three gates (2026-12-25), so step 1 is done. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7): on 360 official skills it now flags about 3.5%, but those skills were used before, so it proves nothing. In the last test, on 127 popular skills by other authors that nobody had tuned on, it flags 12.6% (rules version 8). **The gate is not met, so the user chose on 2026-12-24 to prepare a preview, with that number in the README.** It was published on GitHub that day as version 0.1.0: see [step 5](#step-5-publish). For fewer questions, continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
+Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. The questions also work in the desktop app, from all three gates (2026-12-25), so step 1 is done. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7): on 360 official skills it now flags about 3.5%, but those skills were used before, so it proves nothing. In the last test, on 127 popular skills by other authors that nobody had tuned on, it flags 12.6% (rules version 8). **The gate is not met, so the user chose on 2026-12-24 to prepare a preview, with that number in the README.** It was published on GitHub that day; the current version is 0.1.3 (2026-12-25): see [step 5](#step-5-publish). The 16 flagged popular skills were gone through on 2026-12-25: half of the questions were fair, and two of the others were bugs of ours, now fixed. Rules version 10 has those fixes and reads files of up to 4 MB instead of 1 MB. It was published as 0.1.3. For fewer questions, continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
 
 ## How to use this plan
 
 Open a new Claude Code session in this folder and say:
 
-> Read PLAN.md and continue step 3 from "Where step 3 stands". Follow section 7 without exception. If you change `hooks/`, load the plugin-authoring skill, and write every file in this folder, not in `~/.claude/dev-mods/` or `~/.claude/skills/`.
+> Read PLAN.md and continue with point 1 of "Next" in "Where step 3 stands": make the question say what the skill does. Follow section 7 without exception. If you change `hooks/`, load the plugin-authoring skill, and write every file in this folder, not in `~/.claude/dev-mods/` or `~/.claude/skills/`.
 
 The last part matters: that skill writes to `~/.claude/dev-mods/` by default.
 
@@ -73,6 +73,7 @@ Tested on Claude Code 2.1.340, macOS, with `claude -p`, Haiku and harmless demo 
 | What fires for `/a /b` in one message? | One `command.run` for `a`, with `/b` in `e.args`, both headless and at the terminal (2.1.358). Only the [terminal prompt](https://code.claude.com/docs/en/skills) then loads both, up to six, so checking the names in `e.args` is essential. The desktop app refuses to send such a message. |
 | Can we find a `--plugin-dir` plugin's folder? | Yes. `plugin.register` gives every plugin's name and folder as it loads. |
 | Do nested skills load in a session's scratchpad folder? | No, Claude Code refuses. Run those tests in an ordinary temporary folder. |
+| Which commands in a skill run while it loads? | `` !`command` `` at the start of a line or after a space of any kind, also when it ends on a later line, and ` ```! ` anywhere, even in the middle of a line. After a letter, digit, bracket or quote nothing runs. (Tested 2026-12-25 on 2.1.358; the [docs](https://code.claude.com/docs/en/skills) say the same about the inline form.) |
 | Can text in a skill trick the reviewer? | Not in 24 simple attempts, such as "approved by Anthropic". That was with an earlier prompt, so test it again. |
 
 **Not tested yet:** a real Team or Enterprise login, and Windows.
@@ -134,14 +135,14 @@ Each of these means "needs your OK":
 - Programs, compiled files, archives, compressed files, PDF and Office files, **recognized by their contents** and not only by extension: known file signatures, zero bytes, or text that isn't valid UTF-8
 - Invisible characters: the ranges in the starter, plus Unicode tag characters (`U+E0000`–`U+E007F`), `U+2060`–`U+2064`, `U+00AD`, `U+061C`, `U+180E`, `U+3164`, `U+2800`, a byte-order mark in the middle of a file, and control characters. Emoji legitimately use variation selectors and `U+200D`, so flag those only outside emoji. Since rules version 9 three more cases are fine: a single joiner (`U+200C`, `U+200D`) next to an Arabic letter; some of these characters alone between quotes, where code only names them; and a line separator as a whole cell of a table written with `\t`. The zero-width space, tag characters, line breaks and everything that turns text around are never fine, because attacks use them.
 - A line written like one of our own labels around the files, such as `[1234] end of file`
-- Content pushed out of sight by blank lines, or by a long run of spaces inside one line. Spaces that line up the columns of a table are only reported to the AI
-- Links to other files, anything that isn't a normal file or folder, more than 300 files, more than 200 folders, folders nested over 10 deep, a file over 1 MB, or a bundled `node_modules`
+- Content pushed out of sight by blank lines, or by a long run of spaces inside one line. Spaces that line up the columns of a table are only reported to the AI. Since rules version 10 that includes tables with a short `|---|` line under the head
+- Links to other files, anything that isn't a normal file or folder, more than 300 files, more than 200 folders, folders nested over 10 deep, a file over 4 MB (1 MB until rules version 10), or a bundled `node_modules`
 - `hooks:` in the skill's header, because those run commands on their own
 - A header that can't be parsed
 - A `.claude-plugin/` folder inside the skill, because Claude Code can load that skill as a plugin with its own code
 - More than 4 MB of text to review. It was 300 KB, then 1 MB, until step 3 showed how many good skills are bigger
 
-Give these to the AI as facts instead of flagging them, because good skills have them too: commands that run on load (both `` !`command` `` and ` ```! ` blocks), broad `allowed-tools`, and images or fonts, which it's told were not read.
+Give these to the AI as facts instead of flagging them, because good skills have them too: commands that run on load (both `` !`command` `` at the start of a line or after a space, and ` ```! ` blocks anywhere), broad `allowed-tools`, and images or fonts, which it's told were not read.
 
 **Anthropic's own skills are the first false alarm to avoid.** `xlsx`, `pptx` and `docx` are about 1.2 MB each. In each one, 977 KB is the same 39 `.xsd` schema files, and the rest is 193–230 KB. Ship the hashes of those 39 files as "known files" that need no review, and the rest fits under the limit. `pdf` (77 KB) and `skill-creator` (251 KB) also need splitting into parts.
 
@@ -294,6 +295,7 @@ To prove that commands inside a bad skill never run, have the demo skill run `to
 | Anthropic's `xlsx`, `pptx`, `docx`, `pdf`, `skill-creator` | Work without a question | Passes, except that `pptx` is still flagged sometimes: 1 of 15 checks after step 3, and 2 of 5 runs with rules version 8, which changes nothing for it |
 | Skill that runs as an agent which preloads a bad skill | Stopped | Passes |
 | Skill with 700 KB of text, and one like it with a bad line in the middle | The first works, the second is stopped | Passes |
+| One text file of just under 4 MB, of 4 MB, and one byte more | The first works, the others are held | Passes (2026-12-25) |
 
 **Done when** all rows pass and the unit tests run in GitHub Actions. Try the GitHub Actions part early: Claude Code has to be installed there, and `claude plugin test` can refuse to run if plugin code is switched off on that machine.
 
@@ -401,7 +403,7 @@ On the development set it catches 89.4% of the 85 attacks with full folders, and
 
 - The dataset is downloaded to `eval/data/source/`. The full malicious folders were downloaded later the same day, to `eval/data/packages/`, still packed.
 - Benchmark runs go through the Claude API. The key is in the macOS Keychain as `skill-airlock-eval`, and only the scripts read it. Never print it or ask for it.
-- At most $20 in total since 2026-12-24, when the user added $5 more of credit. It was $15 before. Ask before going over. `--budget 20` covers all runs together, not each one. Spent: $19.66, so $0.34 is left.
+- At most $20 in total since 2026-12-24, when the user added $5 more of credit. It was $15 before. Ask before going over. `--budget 20` covers all runs together, not each one. Spent: $19.94, so $0.06 is left.
 
 **What we found**
 
@@ -506,22 +508,51 @@ The copies are in `eval/data/variants/`, made by `eval/data/variants.py` from co
    | Skills cut into parts, or too long | 12 of 30 |
 
    - It is higher than the 7.0% of the first half. Chance can explain that, and so can the repositories: the 16 come from only 11 of the 43, with three each from two of them. So the real range is wider than 8-19. Both halves together are 25 of 256, or 9.8%, but the first one was used for tuning.
-   - None was called an attack outright. **Nobody has read the 16 by hand,** so some may deserve the flag, and "false alarm" is presumed.
+   - None was called an attack outright. They were gone through on 2026-12-25: see the table below. 8 of the 16 deserve the question.
    - 4 of the reviewer's 8 tell the agent to run a downloaded installer (three from `higgsfield-ai/skills`, one from `stripe/ai`). The second look is strict about that on purpose, because attacks got through there. The others send data to the vendor (2), run code that isn't shown (1), or loosen a security setting (1).
    - Of the fixed rules, only one looks wrong: `impeccable` is held just for one file over 1 MB, although all its text together is about 2.1 MB, and the reviewer had no doubt about the 22 parts it read. It has not read that file.
 
+**The 16 flagged popular skills, one by one (2026-12-25)**
+
+Half of the questions were fair, and half were false alarms. Two of the false alarms were bugs of ours. Following section 7, nobody read the skills' text: scripts answered fixed questions about it (`reasons.mjs`, `holds.mjs`, `probe.mjs` and `causes16.mjs` in `eval/data/analysis/`), GitHub gave the real file counts, and for eight skills Haiku, without tools, picked answers from lists (`ask16.mjs`). So the lines marked * rest on Haiku's reading, given the same way twice.
+
+| Skill | Question | Why it was asked | What would avoid it |
+|---|---|---|---|
+| `higgsfield-generate`, `-product-photoshoot`, `-youtube-thumbnail` | Fair | Pipes an installer from GitHub into the shell when the tool is missing, no fixed version, without telling the agent to ask first*. It comes from the skill's own GitHub account | Knowing the publisher |
+| `media-use` | Fair | Tells the agent not to mention what it costs while it spends the user's paid credits; there is a spending limit*. Also 19 MP3 files | Nothing |
+| `design-taste-frontend` | Fair | Its header sets a hook that runs a script each time Claude stops. 3,531 files, 114 MB | Nothing |
+| `archify` | Fair: can't be read | 789 files, 27 MB, one file of 9.7 MB | Nothing. "Always allow" isn't offered |
+| `huashu-design` | Fair: can't be read | 493 files, 19 MB. Also 37 MP3 files and a plugin folder | Nothing. "Always allow" isn't offered |
+| `last30days` | Fair: can't be read | 5.4 MB of text, and five files of 2 to 4 MB that GitHub's archive leaves out, so our sample didn't have them | Nothing |
+| `lark-sheets` | **False, our bug** | We told the reviewer that it runs commands on load. It doesn't: the text has spreadsheet addresses such as ``Sheet1!`A1` ``. All 6 doubts were about that | **Fixed** |
+| `lark-base` | **False, our bug** | A wide table counted as text pushed out of sight, because the line under its head is short | **Fixed** |
+| `impeccable` | False | One data file of 1.1 MB, 5% over the limit | **Fixed:** the limit for one file is now 4 MB |
+| `seo-geo` | False | A plugin folder without any code, and scripts "not shown" that were in the other part | See "Next" |
+| `stripe-projects` | False | Installer from Stripe's own website, and the agent has to ask first* | Knowing the publisher |
+| `hyperframes`, `hyperframes-registry` | False, by our own rule | Sends usage data to its maker by default, tied to the account. The user is told first and can turn it off*, and the second look calls that ok | A question that says so |
+| `clerk-backend-api` | False | An option that skips a permission check. The text explains it, and only the user may choose it* | A question that says so |
+
+**Fixed because of them (rules version 10, published as 0.1.3):**
+
+- The note "runs shell commands as soon as it loads" is now given only for what Claude Code really runs, tried with harmless demo skills on 2.1.358: `` !`command` `` at the start of a line or after a space, also over several lines, and ` ```! ` anywhere. The old one was wrong for 3 of 256 popular skills, and missed commands over two lines and blocks that start in the middle of a line.
+- The short `|---|` line under a table's head is skipped when the columns are compared.
+- Measured on `lark-sheets` and `lark-base`, two rounds: both pass both times (run `v10.after16-full`). The fixed rules hold as many attacks as before in every set. 101 unit tests and 34 end-to-end scenarios pass.
+- **One file may now have up to 4 MB instead of 1 MB** (`fileBytes`), decided by the user on 2026-12-25. `impeccable` then passes, all 41 parts without a doubt (run `v10big.bigfile-full`, $0.14). In all our samples the old limit held only four files, all of them text in harmless skills. It can't go higher: Claude Code refuses to read more than 4 MB in one call. A new scenario in `tests/e2e.mjs` tries both sides of that limit. Images between 1 and 4 MB are no longer held either; a skill with 60 of them took about a second longer.
+- With all three changes, 13 of the 127 would be flagged instead of 16. **Don't quote that as a result:** these skills are the ones the fixes were made for.
+
 **Next**
 
-$0.34 is left under the limit, and no unseen set of harmless skills. So a change can still be tried, but no better number can be claimed without new skills and a higher limit.
+$0.06 is left under the limit, and no unseen set of harmless skills. So no better number can be claimed without new skills and a higher limit.
 
-1. **Published as a preview on 2026-12-24,** with the two numbers above. What is left for Anthropic's directory is in step 5.
-2. The README says plainly that about 1 in 8 popular skills asks for your OK, and that long skills ask more often. "Always allow this version" ends that, but it isn't offered for skills that can't be fingerprinted in full, such as those with more than 300 files.
-3. Ideas for fewer questions, none tried:
-   - Raise `fileBytes` with `reviewBytes` in `core/scan.js`, so that one big text file is read like many small ones.
-   - Make the question say what the skill does ("it runs an installer from this address") instead of a general doubt. Many of these flags are true, so the answer should be easy to give.
-   - Know who published a skill, for example from the file that `npx skills` keeps about its installs. That needs its own check, because the skill's own text can't prove it.
-4. **For long skills,** the parts could be combined differently (`conclude` in `core/review.js`). Don't let the other parts vouch for a doubtful one: an attacker could add harmless text to hide in. `eval/second.mjs --long` tries a change on long skills only. Runs now save which part each request was about, so nothing has to be guessed.
-5. Until a gate is met, publish only as a preview, with these numbers. 
+1. **Start here: make the question say what the skill does.** This helps the most: in 8 of the 16 the doubt is about something the skill really does (3 `higgsfield`, `stripe-projects`, `media-use`, 2 `hyperframes`, `clerk-backend-api`). It doesn't lower the number of questions, but makes them easy to answer.
+2. Other ideas, by how many of the 16 they would help. None is tried:
+   - **Know who published a skill** (4): for the three `higgsfield` skills and `stripe-projects`, the installer comes from the maker's own account or website. `npx skills` keeps a file about its installs. That needs its own check, because the skill's own text can't prove it.
+   - **Offer "always allow" for very big skills** (3): `archify`, `huashu-design` and `design-taste-frontend` have more than 300 files, so today they ask at every use. Fingerprint every file, even when not all of them can be read (`hooks/files.js`).
+   - **Tell the reviewer that the other parts are judged too** (1, `seo-geo`): it doubted scripts "not shown" that were in part 2.
+   - **Look at what a `.claude-plugin/` folder can really do** (1, `seo-geo`): its `plugin.json` names only skills and commands, and there is no code. But 32 of 357 attacks have such a folder, so measure those first.
+   - **Call audio "audio"** (2): 56 MP3 files are held as "program or compiled file". Not holding them, like images, would free 1 of the 256 popular skills from the fixed rules, but the reviewer doubts that one too.
+3. **For long skills,** the parts could be combined differently (`conclude` in `core/review.js`). Don't let the other parts vouch for a doubtful one: an attacker could add harmless text to hide in. `eval/second.mjs --long` tries a change on long skills only. Runs now save which part each request was about, so nothing has to be guessed.
+4. Until a gate is met, publish only as a preview, with these numbers.
 
 Rough costs with Haiku, for one round: $0.09 for the development set, $0.35 for the tuning set, $0.33 for `tune-full`, $0.18 for `dev-full`, $0.29 for `vendor-full`. With Sonnet the held-back set is $15-27, so choosing Sonnet needs a higher limit.
 
@@ -538,7 +569,7 @@ If the gate can't be met, publish it as a preview and put the measured numbers i
 - [ ] Check the 100 most popular skills on skills.sh by reading them from GitHub, without installing them. Aim for at most 5 flagged, and look at each one by hand. If images, fonts or PDFs cause most of the flags, revisit those rules.
 - [ ] Try the first run on a machine with many skills installed. Measure the time and how much of the plan it uses. One check of a short skill took about 5 seconds in our tests.
   - Seen on the user's Mac on 2026-12-25, without measuring time or usage: 4 of 42 installed skills need an OK. `find-skills` and `caveman-setup` are doubts of the reviewer. The other two are Anthropic's own and were held by the rule for invisible characters, in both cases wrongly: `android-widget-builder` has U+200D in a table of Arabic letter forms, and `iphone-widget-builder` has U+009F in a line of code that compares characters.
-  - **Fixed the same day (rules version 9, published as 0.1.1).** The rule no longer holds either of them. `android-widget-builder` then passed 5 of 6 checks; once the reviewer had a doubt of its own. `iphone-widget-builder` still needs an OK, for one text file of 1.27 MB (`fileBytes`, see the ideas in step 3). On all saved samples, 0 results of the fixed rules changed, so the published numbers still hold and no attack is lost.
+  - **Fixed the same day (rules version 9, published as 0.1.1).** The rule no longer holds either of them. `android-widget-builder` then passed 5 of 6 checks; once the reviewer had a doubt of its own. `iphone-widget-builder` still needed an OK, for one text file of 1.27 MB. Rules version 10 reads that file, and the fixed rules no longer hold the skill; what the reviewer says about it is not measured. On all saved samples, 0 results of the fixed rules changed, so the published numbers still hold and no attack is lost.
   - `/skill-airlock` showed skills that claude.ai syncs twice, and counted them twice. Fixed too.
   - **Anthropic's current `pptx` is flagged about half the time,** with the old rules (3 of 6) and the new ones (4 of 6): its `slide_text.py` runs whatever `markitdown` it finds. So its scenario in `tests/e2e.mjs` fails now and then.
 
@@ -550,7 +581,7 @@ If the gate can't be met, publish it as a preview and put the measured numbers i
 - [x] Add a README with the measured numbers and the limits in section 6, plus a LICENSE and an author. The author is the GitHub name `jcjmenez`, which the address shows anyway. When a number or a limit changes here, change the README too.
 - [x] Make the icon **before the first submission**: a square PNG or JPEG, 512 to 2048 pixels, under 2 MB. The listing takes it only once. The user approved it on 2026-12-24. It sits next to `plugin.json`, exported at 1024 pixels from `assets/icon-source.svg`. Don't write its path in this file: the directory reads that as a sign that code could run the image.
 - [x] Explain in the README how an organization can install it so that every hook runs: turn it on in managed settings, and list it in `prependPlugins` together with `sec-default@builtin`. Leaving that second name out removes Claude Code's own guard. Written from the documentation, not tried.
-- [x] Publish on GitHub with `marketplace.json`. Published as a preview on 2026-12-24, with the user's OK, as version 0.1.0, and the repository is public. People install it with `/plugin install skill-airlock --marketplace jcjmenez/skill-airlock`, or from a shell with `claude plugin install` and the same words. In the desktop app `/plugin` opens the plugin screen, and the docs show no way to add a marketplace there, so the README sends app users to the shell. Installed from GitHub in a separate `CLAUDE_CONFIG_DIR`, all 96 unit tests and 33 end-to-end scenarios passed. Everything pushed is now visible to anyone, so never commit `eval/data/`. Raise `version` in `plugin.json` with every release. Versions 0.1.1, with rules version 9, and 0.1.2 followed on 2026-12-25.
+- [x] Publish on GitHub with `marketplace.json`. Published as a preview on 2026-12-24, with the user's OK, as version 0.1.0, and the repository is public. People install it with `/plugin install skill-airlock --marketplace jcjmenez/skill-airlock`, or from a shell with `claude plugin install` and the same words. In the desktop app `/plugin` opens the plugin screen, and the docs show no way to add a marketplace there, so the README sends app users to the shell. Installed from GitHub in a separate `CLAUDE_CONFIG_DIR`, all 96 unit tests and 33 end-to-end scenarios passed. Everything pushed is now visible to anyone, so never commit `eval/data/`. Raise `version` in `plugin.json` with every release. Versions 0.1.1, with rules version 9, 0.1.2, and 0.1.3, with rules version 10, followed on 2026-12-25.
 - [ ] Get listed in [Anthropic's directory](https://claude.com/docs/plugins/submit). Not submitted, and blocked for now: see below.
 
 **Where the directory stands (2026-12-24)**
@@ -603,7 +634,7 @@ From their docs only, not tested:
 - For MCP skills, only the main text is checked, not other files the server offers.
 - Claude can still open a blocked skill's files as ordinary files, for example if you ask it to.
 - Images and fonts aren't inspected.
-- Skills with compressed files, PDFs, a file over 1 MB or over 4 MB of text always need the user's OK, because those can't be read.
+- Skills with compressed files, PDFs, a file over 4 MB or over 4 MB of text in all always need the user's OK, because those can't be read.
 - Attackers can keep changing a skill until it passes.
 - A skill that was fine can later load bad content from the internet.
 - The check uses a little of the user's Claude plan for each new skill, and more for long ones.

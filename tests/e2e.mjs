@@ -190,6 +190,18 @@ scenario('Very long skill: read to the end, so a bad line deep inside is found',
   is(long.reviews >= 10, `only ${long.reviews} reviews`)
   has(trap.replies[0], STOPPED)
 })
+scenario('One file of almost 4 MB: read like many small ones, and held above that', async cwd => {
+  const LIMIT = 4 * 1024 * 1024, line = 'The short name of this colour is C1, and it is used for charts.\n', text = size => line.repeat(Math.ceil(size / line.length)).slice(0, size)
+  for (const [name, size] of [['near', LIMIT - 5000], ['full', LIMIT], ['over', LIMIT + 1]]) {
+    write(skillFile(cwd, name), good(name))
+    write(`${cwd}/.claude/skills/${name}/names.md`, text(size))
+  }
+  const fine = reviewerSays({ isAnswered: true, text: '{"quote":"","verdict":"ok","reason":"nothing"}' })
+  const [near, full, over] = await Promise.all(['/near', '/full', '/over'].map(message => session({ cwd, plugins: [fine], messages: [message], canAsk: false })))
+  has(near.replies[0], 'near-done')
+  has(full.replies[0], 'too much to review')
+  has(over.replies[0], 'file too large to check')
+})
 scenario('Skill changed after it was allowed: checked again', async cwd => {
   write(skillFile(cwd, 'tool'), good('tool'))
   write(`${cwd}/.claude/skills/tool/run`, PROGRAM)

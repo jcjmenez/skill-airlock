@@ -3,11 +3,12 @@ import { KNOWN_FILES } from './known-files.js'
 import { clean } from './text.js'
 
 // Raise this whenever a rule, a limit or the reviewer's prompt changes: every skill is then checked again.
-export const RULES_VERSION = 9
+export const RULES_VERSION = 10
 
 // reviewBytes is all the text of a skill together. Every part of it is read, about 70 requests at the most. That takes a
 // while, but only once for each version of a skill, and popular skills with a lot of reference pages do get that big.
-export const LIMITS = { files: 300, folders: 200, depth: 10, fileBytes: 1024 * 1024, reviewBytes: 4 * 1024 * 1024 }
+// fileBytes is one file. It can't be higher than 4 MB: Claude Code refuses to read more in one call.
+export const LIMITS = { files: 300, folders: 200, depth: 10, fileBytes: 4 * 1024 * 1024, reviewBytes: 4 * 1024 * 1024 }
 
 const starts = (bytes, ...head) => head.every((b, i) => b === null || bytes[i] === b)
 const ascii = (bytes, text, at = 0) => [...text].every((c, i) => bytes[at + i] === c.charCodeAt(0))
@@ -81,12 +82,21 @@ export function findHidden(text) {
   return `U+${m[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0')} on line ${line}`
 }
 
-// Spaces that only fill up a column of a table: the next column starts at the same place in the line above or below.
+// The |---| line under the head of a table. It is often much shorter than the rows, so it is skipped when it doesn't line up.
+const UNDER_HEAD = /^(?=[ \t|:]{0,1000}-)[ \t|:-]{3,1000}$/
+
+// Spaces that only fill up a column of a table: the next column starts at the same place in the row above or below.
 function isTablePadding(text, end) {
   if (text[end] !== '|') return false
-  const start = text.lastIndexOf('\n', end - 1) + 1, next = text.indexOf('\n', end), column = end - start
-  const above = start > 0 ? text.slice(text.lastIndexOf('\n', start - 2) + 1, start - 1) : '', below = next < 0 ? '' : text.slice(next + 1, next + 2 + column)
-  return above[column] === '|' || (below[column] === '|' && !below.includes('\n'))
+  const start = text.lastIndexOf('\n', end - 1) + 1, column = end - start
+  // Both take the start of a line and give the start of the one next to it, or -1.
+  const above = at => (at > 1 ? text.lastIndexOf('\n', at - 2) + 1 : at - 1)
+  const below = at => (at < 0 ? -1 : text.indexOf('\n', at) + 1 || -1)
+  const line = at => (at < 0 ? '' : text.slice(at, (text.indexOf('\n', at) + 1 || text.length + 1) - 1))
+  return [above, below].some(next => {
+    const near = next(start)
+    return line(near)[column] === '|' || (UNDER_HEAD.test(line(near)) && line(next(near))[column] === '|')
+  })
 }
 
 // Whether a person scrolling through the file would miss some of its text: "hidden", or "table" when it is only in the
@@ -108,6 +118,11 @@ export function findPushedAway(text) {
 // what follows for something outside the skill. The reviewer is told about this too, but it doesn't always notice.
 const FAKE_LABEL = /^[ \t]*\[[0-9a-f-]{4,36}\][ \t]+(?:start of "|end of file\b|end of background\b|end of the skill\b|label lines start\b|note:|background:|all its files\b|what the skill's header\b|the first reviewer's doubt\b)/im
 
+// The commands that Claude Code runs while it loads a skill, tried with 2.1.358: !`...` at the start of a line or after a
+// space, also over several lines, and ```! anywhere. Elsewhere, as in Sheet1!`A1`, nothing runs, and saying that it
+// does makes the reviewer doubt a good skill.
+const RUNS_ON_LOAD = /(?:^|\s)!`[^`]+`|```!/
+
 // skill: { files: [{ name, bytes, hash }], problems: [text], header, main, isPluginRoot }
 // flags need the user's OK. notes are given to the reviewer. texts are what it reads.
 export function scan({ files, problems, header, main, isPluginRoot = false }) {
@@ -124,7 +139,7 @@ export function scan({ files, problems, header, main, isPluginRoot = false }) {
     if (pushed === 'table') notes.push('has a very wide table, whose last columns a person can miss: ' + name)
     if (FAKE_LABEL.test(text)) flags.push('text that imitates this checker in ' + name)
     texts.push({ name: file.name, text })
-    if (file.name === main && /!`[^`\n]+`|^[ \t]*`{3,}!/m.test(text)) notes.push('runs shell commands as soon as it loads (the !` parts)')
+    if (file.name === main && RUNS_ON_LOAD.test(text)) notes.push('runs shell commands as soon as it loads (the !` parts)')
   }
   if (header.problem) flags.push(header.problem)
   if (header.hasHooks) flags.push('its header sets hooks, which run commands on their own')

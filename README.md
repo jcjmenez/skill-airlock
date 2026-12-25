@@ -73,9 +73,9 @@ What to know about these numbers:
 
 - **It depends on the attack.** Most of the 469 attacks were planted in normal skills by researchers. On the set we used to improve the plugin, which also has malicious skills from a public marketplace, an earlier version caught 86.9% of 272. In the part from that marketplace it missed 11 of 24.
 - **The size of the test matters too.** With 127 skills, the real rate of questions is probably between 8% and 19%.
-- **Many of the questions have a reason.** Half of the 16 were held by a fixed rule, for example for a bundled program. Four more tell Claude to run a downloaded installer. We didn't read the 16 by hand, so we can't say how many were truly harmless.
+- **About half of those questions had a good reason.** We went through the 16, mostly with scripts and a model instead of reading them in full. Eight deserved a question: they run a downloaded installer without asking first, hide costs, run a command on their own, or are too big to read. The other eight were false alarms. Three of those came from our own rules, two bugs and a limit that was too low, and are fixed since.
 - **Long skills need an OK more often:** 12 of 30, against 4 of 97 short ones.
-- The attacks were measured with a slightly older version than the popular skills. Since then only fixed rules changed, mainly so that longer skills can be read. The latest change, to the rule for invisible characters, made no difference for any of the skills we tested.
+- The attacks were measured with a slightly older version than the popular skills. Since then only fixed rules changed, mainly so that longer skills can be read. The change to the rule for invisible characters made no difference for any of the skills we tested. The latest fixes let three of the 16 skills through; the numbers above are from before them.
 - Before the test of the popular skills we already knew how many of them the fixed rules would hold. We didn't change anything because of it.
 - The numbers are for Claude Haiku 5.5, which is what `haiku` means on Claude accounts. On Bedrock, Google Cloud and Foundry it's an older model that we didn't measure.
 
@@ -88,7 +88,7 @@ The attacks come from [MaliciousSkillBench](https://huggingface.co/datasets/Prot
 - A skill that was fine can later load bad content from the internet.
 - Claude can still open a blocked skill's files as ordinary files, for example if you ask it to.
 - Images and fonts aren't inspected.
-- Skills with compressed files, PDFs, a file over 1 MB or more than 4 MB of text always need your OK, because they can't be read in full.
+- Skills with compressed files, PDFs, a file over 4 MB or more than 4 MB of text in all always need your OK, because they can't be read in full.
 - For skills from MCP servers, only the main text is checked, not other files the server offers.
 - It doesn't run where plugins don't, such as WSL and most SSH sessions in the desktop app, or with `--bare` or `--safe-mode`. If the plugin doesn't load, nothing is checked and nothing tells you, so look for "skill check on".
 - It was tested on macOS with Claude Code 2.1.358. In the desktop app, the questions were tried for skills you type, skills that Claude picks, and agents. Windows, Linux and real Team or Enterprise logins are not tested yet.
