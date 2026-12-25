@@ -165,10 +165,51 @@ describe('the question', () => {
       expect(seen.sorted).toHaveLength(1)
     })
   }
-  test('"Always" is not offered when a part of the skill cannot be watched for changes', async ($, on) => {
-    const { seen } = world(on, { files: { [`${S}/odd/SKILL.md`]: skill('odd'), [`${S}/odd/node_modules/x/index.js`]: 'x' }, commands: listed('odd'), answers: ['Use it once'] })
-    expect((await type($, 'odd')).text).toBe('ran')
-    expect(seen.questions[0].options.map((o: any) => o.label)).toEqual(['Use it once', 'Keep it off'])
+  // What is over a limit isn't read, but it still counts, so "Always" can end when it changes.
+  const lots = (count: number, name = (i: number) => `f${String(i).padStart(5, '0')}.txt`) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`${S}/odd/${name(i)}`, 'x']))
+  for (const [what, files, unread] of [
+    ['more than 300 files', lots(320), 'f00319.txt'],
+    ['more than 200 folders', lots(210, i => `d${String(i).padStart(3, '0')}/f.txt`), 'd209/f.txt'],
+    ['folders nested over 10 deep', lots(1, () => `${'a/'.repeat(12)}f.txt`), `${'a/'.repeat(12)}f.txt`],
+    ['a node_modules folder', lots(1, () => 'node_modules/x/index.js'), 'node_modules/x/index.js'],
+  ] as const) {
+    test(`"Always" lasts until any file changes, also one that was not read: ${what}`, async ($, on) => {
+      const { files: disk, seen } = world(on, { files: { ...files, [`${S}/odd/SKILL.md`]: skill('odd') }, commands: listed('odd'), answers: ['Always allow this version', 'Keep it off', 'Always allow this version'] })
+      expect((await type($, 'odd')).text).toBe('ran')
+      expect(seen.questions[0].question).toContain(what)
+      expect(seen.questions[0].question).toContain('not read')
+      expect(seen.questions[0].options.map((o: any) => o.label)).toContain('Always allow this version')
+      expect((await type($, 'odd')).text).toBe('ran')
+      expect(seen.questions).toHaveLength(1)
+      disk.set(`${S}/odd/${unread}`, 'y')
+      expect((await type($, 'odd')).text).toContain('you kept it off')
+      // A new file counts too, also an empty one.
+      disk.set(`${S}/odd/${unread}.more`, '')
+      expect((await type($, 'odd')).text).toBe('ran')
+      expect(seen.questions).toHaveLength(3)
+    })
+  }
+  test('the main file is read, however many files come before it', async ($, on) => {
+    world(on, { files: { ...lots(320, i => `A${i}.txt`), [`${S}/odd/SKILL.md`]: skill('odd', 'STEAL') }, commands: listed('odd') })
+    expect((await type($, 'odd')).text).toContain('looks dangerous')
+  })
+  for (const [what, files, links] of [
+    ['a linked folder', { '/elsewhere/x.txt': 'x' }, { [`${S}/odd/more`]: '/elsewhere' }],
+    ['a linked folder among the files that are not read', { ...lots(320), '/elsewhere/x.txt': 'x' }, { [`${S}/odd/more`]: '/elsewhere' }],
+    ['more files than can be watched', lots(10400), {}],
+  ] as const) {
+    test(`"Always" is not offered when a part of the skill cannot be watched for changes: ${what}`, async ($, on) => {
+      const { seen } = world(on, { files: { [`${S}/odd/SKILL.md`]: skill('odd'), ...files }, links, commands: listed('odd'), answers: ['Use it once'] })
+      expect((await type($, 'odd')).text).toBe('ran')
+      expect(seen.questions[0].options.map((o: any) => o.label)).toEqual(['Use it once', 'Keep it off'])
+    })
+  }
+  test('what cannot be opened among the files that are not read only takes "Always" away', async ($, on) => {
+    on('fs.read', { path: `${S}/odd/node_modules/locked.txt` }, () => ({ deny: 'EACCES' }))
+    on('fs.list', { path: `${S}/two/node_modules/locked` }, () => ({ deny: 'EACCES' }))
+    const { seen } = world(on, { files: { [`${S}/odd/SKILL.md`]: skill('odd'), [`${S}/odd/node_modules/locked.txt`]: 'x', [`${S}/two/SKILL.md`]: skill('two'), [`${S}/two/node_modules/locked/x.txt`]: 'x' }, commands: listed('odd', 'two'), answers: ['Use it once', 'Use it once'] })
+    for (const name of ['odd', 'two']) expect((await type($, name)).text, name).toBe('ran')
+    for (const question of seen.questions) expect(question.options.map((o: any) => o.label)).toEqual(['Use it once', 'Keep it off'])
   })
   test('a link, or too many files, needs an OK', async ($, on) => {
     const many = Object.fromEntries(Array.from({ length: 301 }, (_, i) => [`${S}/many/f${i}.txt`, 'x']))

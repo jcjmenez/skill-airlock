@@ -62,7 +62,7 @@ export async function runCommand($, args, isPerson) {
       result = await check($, entry, { canReview: true, isUrgent: true })
       lines.push(`${shown}: ${result.state === 'ask' ? 'needs your OK: ' : ''}${result.reason}. (${place})`)
     } else if (action === 'allow' && !result.isComplete) {
-      lines.push(`${shown} cannot be allowed for good, because parts of it cannot be read and could change unnoticed: ${result.reason}. (${place})`)
+      lines.push(`${shown} cannot be allowed for good, because parts of it could change unnoticed: ${result.reason}. (${place})`)
     } else {
       await setChoice($, result.print, action)
       lines.push(action === 'allow' ? `${shown}: this version is now allowed.${result.state === 'ok' ? '' : ` Before that: ${result.reason}.`} (${place})` : `${shown}: this version is now off. (${place})`)

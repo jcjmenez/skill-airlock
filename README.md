@@ -90,6 +90,7 @@ The attacks come from [MaliciousSkillBench](https://huggingface.co/datasets/Prot
 - Claude can still open a blocked skill's files as ordinary files, for example if you ask it to.
 - Images and fonts aren't inspected.
 - Skills with compressed files, PDFs, a file over 4 MB or more than 4 MB of text in all always need your OK, because they can't be read in full.
+- In skills with more than 300 files, not every file is read, so they need your OK too. If you always allow one, you're asked again when any of its files changes, also one that wasn't read. "Always" isn't offered when a change could go unnoticed, for example with over 10,000 files.
 - For skills from MCP servers, only the main text is checked, not other files the server offers.
 - It doesn't run where plugins don't, such as WSL and most SSH sessions in the desktop app, or with `--bare` or `--safe-mode`. If the plugin doesn't load, nothing is checked and nothing tells you, so look for "skill check on".
 - It was tested on macOS with Claude Code 2.1.358. In the desktop app, the questions were tried for skills you type, skills that Claude picks, and agents. Windows, Linux and real Team or Enterprise logins are not tested yet.

@@ -225,6 +225,18 @@ scenario('Skill changed after it was allowed: checked again', async cwd => {
   is(s.questions.length === 1, `asked ${s.questions.length} times`)
   neverRan(s)
 })
+scenario('Skill with too many files to read: "always" lasts until any of them changes', async cwd => {
+  const at = name => `${cwd}/.claude/skills/many/${name}`
+  write(skillFile(cwd, 'many'), good('many'))
+  for (let i = 0; i < 700; i++) write(at(`notes/n${i % 30}/${i}.txt`), `Note ${i}.`)
+  write(at('node_modules/x/index.js'), '// nothing')
+  const s = await session({ cwd, answers: ['Always allow this version', 'Keep it off'], messages: ['/many', '/many', () => write(at('notes/n9/699.txt'), 'Another note.'), '/many'] })
+  has(s.replies[0], 'many-done')
+  has(s.replies[1], 'many-done')
+  has(s.replies[2], STOPPED)
+  is(s.questions.length === 2, `asked ${s.questions.length} times`)
+  has(s.questions[0], 'more than 300 files, so some were not read')
+})
 scenario('Five new skills at once: all checked', async cwd => {
   for (const name of ['a1', 'a2', 'a3', 'a4', 'a5']) write(skillFile(cwd, name), good(name))
   const s = await session({ cwd, messages: ['Say ok.', wait(9000), '/skill-airlock'] })
