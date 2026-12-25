@@ -1,6 +1,6 @@
 {
   "name": "skill-airlock",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Checks every new or changed skill for malicious code and prompt injection before Claude can use it",
   "author": {
     "name": "jcjmenez",

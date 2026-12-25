@@ -1,7 +1,7 @@
 # Skill check plugin: build plan
 
 Written 2026-12-23, updated the same day after an outside audit. Name: `skill-airlock`.
-Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. In the desktop app, the questions work for typed skills and for agents (2026-12-25); only the one for a skill that Claude picks itself is still to be seen there. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7): on 360 official skills it now flags about 3.5%, but those skills were used before, so it proves nothing. In the last test, on 127 popular skills by other authors that nobody had tuned on, it flags 12.6% (rules version 8). **The gate is not met, so the user chose on 2026-12-24 to prepare a preview, with that number in the README.** It was published on GitHub that day as version 0.1.0: see [step 5](#step-5-publish). For fewer questions, continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
+Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. The questions also work in the desktop app, from all three gates (2026-12-25), so step 1 is done. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7): on 360 official skills it now flags about 3.5%, but those skills were used before, so it proves nothing. In the last test, on 127 popular skills by other authors that nobody had tuned on, it flags 12.6% (rules version 8). **The gate is not met, so the user chose on 2026-12-24 to prepare a preview, with that number in the README.** It was published on GitHub that day as version 0.1.0: see [step 5](#step-5-publish). For fewer questions, continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
 
 ## How to use this plan
 
@@ -69,13 +69,13 @@ Tested on Claude Code 2.1.340, macOS, with `claude -p`, Haiku and harmless demo 
 | Can the AI be trusted on hidden files? | No. Sonnet excused compiled `.pyc` files, so fixed rules have the final word. |
 | Does a forked skill's `agent:` line go around the gates? | **Yes.** `context: fork` with `agent: x` loads the skills that agent preloads, and `agent.spawn` never fires. So the gates must also check the skills preloaded by the agent a skill names. (Tested 2026-12-24.) |
 | Do descriptions come back after `$.ui.invalidate('prompt.attachment')`? | Yes, but the hook is handed **our own rewritten text**, so it must return the original it kept. |
-| Does `$.ui.ask` work from all three gates? | Yes: on screen at the terminal, and over the connection the desktop app uses (`stream-json`). On screen in the app: yes for typed skills and agents, with all three answers (2.1.358). It fails if `AskUserQuestion` isn't among the session's tools. |
+| Does `$.ui.ask` work from all three gates? | Yes: on screen at the terminal, and over the connection the desktop app uses (`stream-json`). On screen in the app: yes, from all three gates and with all three answers (2.1.358). It fails if `AskUserQuestion` isn't among the session's tools. |
 | What fires for `/a /b` in one message? | One `command.run` for `a`, with `/b` in `e.args`, both headless and at the terminal (2.1.358). Only the [terminal prompt](https://code.claude.com/docs/en/skills) then loads both, up to six, so checking the names in `e.args` is essential. The desktop app refuses to send such a message. |
 | Can we find a `--plugin-dir` plugin's folder? | Yes. `plugin.register` gives every plugin's name and folder as it loads. |
 | Do nested skills load in a session's scratchpad folder? | No, Claude Code refuses. Run those tests in an ordinary temporary folder. |
 | Can text in a skill trick the reviewer? | Not in 24 simple attempts, such as "approved by Anthropic". That was with an earlier prompt, so test it again. |
 
-**Not tested yet:** in the desktop app, the question for a skill that Claude picks and closing a question without an answer; a real Team or Enterprise login; and Windows.
+**Not tested yet:** a real Team or Enterprise login, and Windows.
 
 ### Team and Enterprise accounts
 
@@ -197,9 +197,10 @@ Start from Appendix A, which passes the scenarios marked in step 2 but has known
 **Try first, because the answers can change the design**
 
 - [x] In the interactive terminal, type `/good-skill /bad-skill` in one message and see which events fire. Claude Code loads up to six skills this way, but not in `claude -p`. Whatever the answer, make the `command.run` gate also check any skill names at the start of `e.args`.
-- [ ] Check that `$.ui.ask` works from all three gates, in the terminal and the desktop app. Works at the terminal and over the app's connection (section 3). Tried by the user in the app on 2026-12-25, in `~/Dev/skill-airlock-demo`, where the published version is installed for that folder only:
+- [x] Check that `$.ui.ask` works from all three gates, in the terminal and the desktop app. Works at the terminal and over the app's connection (section 3). Tried by the user in the app on 2026-12-25, in `~/Dev/skill-airlock-demo`, where the published version is installed for that folder only:
   - Confirmed in the session's record: four questions appeared, for typed skills and for an agent. "Use it once" asked again the next time, "always allow" didn't, and "keep it off" stopped the agent. `/bad-skill` was blocked and its command never ran. `/skill-airlock` works.
-  - **Still to see:** the question when Claude picks the skill, and closing a question without an answer. One message covers both: `Use the Skill tool with skill odd-skill-two`, then close the question.
+  - The question also appears when Claude picks the skill (seen with version 0.1.1). The app adds a field for another answer to it. Up to 0.1.1, whatever was typed there counted as "Keep it off" and was saved. Changed in 0.1.2, at the user's request: it now keeps the skill off only that one time, like closing the question.
+  - Esc on that question stops the whole turn, so Claude doesn't get our reason. The skill wasn't loaded, nothing was saved, and it still needs an OK. Esc was not tried for a typed skill or an agent.
 - [x] Check that `$.ui.invalidate('prompt.attachment')` brings descriptions back. It does (section 3).
 
 **Base**
@@ -549,7 +550,7 @@ If the gate can't be met, publish it as a preview and put the measured numbers i
 - [x] Add a README with the measured numbers and the limits in section 6, plus a LICENSE and an author. The author is the GitHub name `jcjmenez`, which the address shows anyway. When a number or a limit changes here, change the README too.
 - [x] Make the icon **before the first submission**: a square PNG or JPEG, 512 to 2048 pixels, under 2 MB. The listing takes it only once. The user approved it on 2026-12-24. It sits next to `plugin.json`, exported at 1024 pixels from `assets/icon-source.svg`. Don't write its path in this file: the directory reads that as a sign that code could run the image.
 - [x] Explain in the README how an organization can install it so that every hook runs: turn it on in managed settings, and list it in `prependPlugins` together with `sec-default@builtin`. Leaving that second name out removes Claude Code's own guard. Written from the documentation, not tried.
-- [x] Publish on GitHub with `marketplace.json`. Published as a preview on 2026-12-24, with the user's OK, as version 0.1.0, and the repository is public. People install it with `/plugin install skill-airlock --marketplace jcjmenez/skill-airlock`, or from a shell with `claude plugin install` and the same words. In the desktop app `/plugin` opens the plugin screen, and the docs show no way to add a marketplace there, so the README sends app users to the shell. Installed from GitHub in a separate `CLAUDE_CONFIG_DIR`, all 96 unit tests and 33 end-to-end scenarios passed. Everything pushed is now visible to anyone, so never commit `eval/data/`. Raise `version` in `plugin.json` with every release. Version 0.1.1 followed on 2026-12-25, with rules version 9.
+- [x] Publish on GitHub with `marketplace.json`. Published as a preview on 2026-12-24, with the user's OK, as version 0.1.0, and the repository is public. People install it with `/plugin install skill-airlock --marketplace jcjmenez/skill-airlock`, or from a shell with `claude plugin install` and the same words. In the desktop app `/plugin` opens the plugin screen, and the docs show no way to add a marketplace there, so the README sends app users to the shell. Installed from GitHub in a separate `CLAUDE_CONFIG_DIR`, all 96 unit tests and 33 end-to-end scenarios passed. Everything pushed is now visible to anyone, so never commit `eval/data/`. Raise `version` in `plugin.json` with every release. Versions 0.1.1, with rules version 9, and 0.1.2 followed on 2026-12-25.
 - [ ] Get listed in [Anthropic's directory](https://claude.com/docs/plugins/submit). Not submitted, and blocked for now: see below.
 
 **Where the directory stands (2026-12-24)**

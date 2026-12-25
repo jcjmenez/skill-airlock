@@ -143,10 +143,10 @@ export async function hasPermit($, entry, print, { isLastUse = false } = {}) {
   return (await $.clock.now()) < until
 }
 
-// Resolves to 'once', 'always', 'off', or 'none' when nobody answered.
+// Resolves to 'once', 'always', 'off', or 'none' when nobody picked an answer. The desktop app also lets people type one:
+// that is never a yes, but it may be a question, so it is not remembered as a no either.
 export async function askPerson($, question, canAlways) {
   const options = [ANSWERS.once, ...(canAlways ? [ANSWERS.always] : []), ANSWERS.off]
   const answer = await $.ui.ask(clean(question, 700) + '?', { options, header: 'Skill check' }).catch(() => null)
-  if (answer === null) return 'none'
-  return Object.keys(ANSWERS).find(key => ANSWERS[key] === answer) ?? 'off'
+  return Object.keys(ANSWERS).find(key => ANSWERS[key] === answer) ?? 'none'
 }

@@ -91,7 +91,7 @@ The attacks come from [MaliciousSkillBench](https://huggingface.co/datasets/Prot
 - Skills with compressed files, PDFs, a file over 1 MB or more than 4 MB of text always need your OK, because they can't be read in full.
 - For skills from MCP servers, only the main text is checked, not other files the server offers.
 - It doesn't run where plugins don't, such as WSL and most SSH sessions in the desktop app, or with `--bare` or `--safe-mode`. If the plugin doesn't load, nothing is checked and nothing tells you, so look for "skill check on".
-- It was tested on macOS with Claude Code 2.1.358. In the desktop app, the questions were tried for skills you type and for agents, not yet for skills that Claude picks. Windows, Linux and real Team or Enterprise logins are not tested yet.
+- It was tested on macOS with Claude Code 2.1.358. In the desktop app, the questions were tried for skills you type, skills that Claude picks, and agents. Windows, Linux and real Team or Enterprise logins are not tested yet.
 
 ## For organizations
 

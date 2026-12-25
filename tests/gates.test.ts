@@ -121,10 +121,13 @@ describe('the question', () => {
     expect((await type($, 'odd')).text).toContain('you turned it off')
     expect(seen.questions).toHaveLength(1)
   })
-  test('closing it, or typing something else, keeps the skill off', async ($, on) => {
-    const { seen } = world(on, { ...odd, answers: ['sure, go ahead'] })
-    expect((await type($, 'odd')).text).toContain('was not loaded')
+  test('typing something else keeps the skill off, but only that time', async ($, on) => {
+    const { seen } = world(on, { ...odd, answers: ['sure, go ahead', 'what does it do?', 'Use it once'] })
+    expect((await type($, 'odd')).text).toContain('was not loaded: it needs your OK')
+    expect((await pick($, 'odd')).deny).toContain('needs your OK')
     expect(seen.ran).toEqual([])
+    expect((await type($, 'odd')).text).toBe('ran')
+    expect(seen.questions).toHaveLength(3)
   })
   test('nobody can answer, as in claude -p', async ($, on) => {
     const { seen } = world(on, odd)

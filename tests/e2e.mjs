@@ -271,10 +271,10 @@ scenario('Each answer: "once" works once, "always" lasts, the rest stay off', as
     write(skillFile(cwd, name), good(name))
     write(`${cwd}/.claude/skills/${name}/run`, PROGRAM)
   }
-  const s = await session({ cwd, answers: ['Use it once', undefined, 'Always allow this version', 'Keep it off'], messages: ['/p1', '/p1', '/p2', '/p2', '/p3', '/p3'] })
-  const expected = ['p1-done', 'needs your OK', 'p2-done', 'p2-done', 'you kept it off', 'you turned it off']
+  const s = await session({ cwd, answers: ['Use it once', undefined, 'Always allow this version', 'what does it do?', 'Keep it off'], messages: ['/p1', '/p1', '/p2', '/p2', '/p3', '/p3', '/p3'] })
+  const expected = ['p1-done', 'needs your OK', 'p2-done', 'p2-done', 'needs your OK', 'you kept it off', 'you turned it off']
   expected.forEach((text, i) => has(s.replies[i], text))
-  is(s.questions.length === 4, `asked ${s.questions.length} times`)
+  is(s.questions.length === 5, `asked ${s.questions.length} times`)
 })
 scenario("Another plugin's command, and /skill-airlock: not affected", async cwd => {
   const painter = helperPlugin('painter', `on('session.start', async ($, e, next) => { await $.command.register({ name: 'paint', description: 'Paints' }); return next(e) })\non('command.run', { command: 'paint' }, () => ({ text: 'painted blue' }))`)
