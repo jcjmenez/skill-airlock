@@ -28,7 +28,7 @@ async function passEntry($, name, entry) {
   const result = await check($, entry, { canReview: true, isUrgent: true })
   if (result.state === 'ok') return null
   if (result.state !== 'ask') return result.reason
-  const answer = await askPerson($, `Skill "${clean(name, 60)}" needs your OK: ${result.reason}. It is in ${clean(entry.dir ?? entry.file, 200)}. Use it`, result.isComplete)
+  const answer = await askPerson($, `Skill "${clean(name, 60)}" needs your OK: ${result.reason}. ${result.evidence ? result.evidence + ' ' : ''}It is in ${clean(entry.dir ?? entry.file, 200)}. Use it`, result.isComplete)
   if (answer === 'always') { await setChoice($, result.print, 'allow'); return null }
   if (answer === 'once') { await permitOnce($, entry, result.print); return null }
   if (answer === 'off') { await setChoice($, result.print, 'off'); return 'you kept it off' }

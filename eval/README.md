@@ -36,6 +36,7 @@ node eval/rules.mjs tune-full
 - To try a change, copy `core/` and `hooks/` to `eval/data/variants/<name>/`, change the copy, and pass `--plugin eval/data/variants/<name>`.
 - To try another second look, write it like the ones in `eval/data/variants/second/` and run `node eval/second.mjs --look <file> --run final --set tune-full --rounds 1,2 --budget 20`. It takes the first answers from a saved run and asks only about the skills that were in doubt, for a tenth of the price. `--dry` only counts those doubts, for free, and `--long` leaves out the skills that fit in one part.
 - After a change to the model call in `hooks/check.js`, run `node eval/capture.mjs <folder>`. It shows what Claude Code really sends, for free, and whether the benchmark sends the same.
+- The request that only sorts a doubt for the wording of the question is never sent here. It can't change a verdict.
 - Set `EVAL_OUT` to another folder to keep test results and their costs apart from the real ones.
 
 | Set | What it holds |

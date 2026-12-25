@@ -139,6 +139,8 @@ export function makeHost(calls, sample = {}) {
     ui: { log() {} },
     model: {
       complete: async request => {
+        // Only the wording of the question depends on this one, never a verdict. So it isn't sent, and the saved reason is the reviewer's own.
+        if (request.schema?.properties.kinds) return { isAnswered: false, reason: 'not measured' }
         const params = toApi(request), lines = request.prompt.split('\n')
         // Which part of the skill this was about, and whether it was the second look. Both lines are the checker's own.
         const call = { model: params.model, part: Number(/This is part (\d+) of \d+ of one skill\.$/.exec(lines[0])?.[1] ?? 1) - 1, isSecond: lines.at(-1).includes('Settle the doubt now.') }

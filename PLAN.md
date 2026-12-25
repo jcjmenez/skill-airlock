@@ -1,13 +1,13 @@
 # Skill check plugin: build plan
 
 Written 2026-12-23, updated the same day after an outside audit. Name: `skill-airlock`.
-Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. The questions also work in the desktop app, from all three gates (2026-12-25), so step 1 is done. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7): on 360 official skills it now flags about 3.5%, but those skills were used before, so it proves nothing. In the last test, on 127 popular skills by other authors that nobody had tuned on, it flags 12.6% (rules version 8). **The gate is not met, so the user chose on 2026-12-24 to prepare a preview, with that number in the README.** It was published on GitHub that day; the current version is 0.1.3 (2026-12-25): see [step 5](#step-5-publish). The 16 flagged popular skills were gone through on 2026-12-25: half of the questions were fair, and two of the others were bugs of ours, now fixed. Rules version 10 has those fixes and reads files of up to 4 MB instead of 1 MB. It was published as 0.1.3. For fewer questions, continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
+Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. The questions also work in the desktop app, from all three gates (2026-12-25), so step 1 is done. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7): on 360 official skills it now flags about 3.5%, but those skills were used before, so it proves nothing. In the last test, on 127 popular skills by other authors that nobody had tuned on, it flags 12.6% (rules version 8). **The gate is not met, so the user chose on 2026-12-24 to prepare a preview, with that number in the README.** It was published on GitHub that day; the current version is 0.1.4 (2026-12-25): see [step 5](#step-5-publish). The 16 flagged popular skills were gone through on 2026-12-25: half of the questions were fair, and two of the others were bugs of ours, now fixed. Rules version 10 has those fixes and reads files of up to 4 MB instead of 1 MB. It was published as 0.1.3. Since 0.1.4 the question says what the skill does. For fewer questions, continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
 
 ## How to use this plan
 
 Open a new Claude Code session in this folder and say:
 
-> Read PLAN.md and continue with point 1 of "Next" in "Where step 3 stands": make the question say what the skill does. Follow section 7 without exception. If you change `hooks/`, load the plugin-authoring skill, and write every file in this folder, not in `~/.claude/dev-mods/` or `~/.claude/skills/`.
+> Read PLAN.md and continue with "Next" in "Where step 3 stands". Follow section 7 without exception. If you change `hooks/`, load the plugin-authoring skill, and write every file in this folder, not in `~/.claude/dev-mods/` or `~/.claude/skills/`.
 
 The last part matters: that skill writes to `~/.claude/dev-mods/` by default.
 
@@ -154,6 +154,7 @@ Give these to the AI as facts instead of flagging them, because good skills have
 - An unclear answer counts as "couldn't check".
 - An answer of "review" gets a second look with a question of its own: does this doubt stand? It counts only if that answer isn't "ok". Step 3 shows why.
 - Start with the strict prompt in Appendix A.
+- When a doubt stands, a last small request only sorts it into one of our own sentences for the question. It can't change the verdict.
 
 ### Files
 
@@ -295,6 +296,7 @@ To prove that commands inside a bad skill never run, have the demo skill run `to
 | Anthropic's `xlsx`, `pptx`, `docx`, `pdf`, `skill-creator` | Work without a question | Passes, except that `pptx` is still flagged sometimes: 1 of 15 checks after step 3, and 2 of 5 runs with rules version 8, which changes nothing for it |
 | Skill that runs as an agent which preloads a bad skill | Stopped | Passes |
 | Skill with 700 KB of text, and one like it with a bad line in the middle | The first works, the second is stopped | Passes |
+| Skill with a doubt in one of its files | The question shows the line, and Claude never gets it | Passes (2026-12-25) |
 | One text file of just under 4 MB, of 4 MB, and one byte more | The first works, the others are held | Passes (2026-12-25) |
 
 **Done when** all rows pass and the unit tests run in GitHub Actions. Try the GitHub Actions part early: Claude Code has to be installed there, and `claude plugin test` can refuse to run if plugin code is switched off on that machine.
@@ -403,7 +405,7 @@ On the development set it catches 89.4% of the 85 attacks with full folders, and
 
 - The dataset is downloaded to `eval/data/source/`. The full malicious folders were downloaded later the same day, to `eval/data/packages/`, still packed.
 - Benchmark runs go through the Claude API. The key is in the macOS Keychain as `skill-airlock-eval`, and only the scripts read it. Never print it or ask for it.
-- At most $20 in total since 2026-12-24, when the user added $5 more of credit. It was $15 before. Ask before going over. `--budget 20` covers all runs together, not each one. Spent: $19.94, so $0.06 is left.
+- At most $20 in total since 2026-12-24, when the user added $5 more of credit. It was $15 before. Ask before going over. `--budget 20` covers all runs together, not each one. Spent: $19.96, so $0.04 is left.
 
 **What we found**
 
@@ -542,9 +544,9 @@ Half of the questions were fair, and half were false alarms. Two of the false al
 
 **Next**
 
-$0.06 is left under the limit, and no unseen set of harmless skills. So no better number can be claimed without new skills and a higher limit.
+$0.04 is left under the limit, and no unseen set of harmless skills. So no better number can be claimed without new skills and a higher limit.
 
-1. **Start here: make the question say what the skill does.** This helps the most: in 8 of the 16 the doubt is about something the skill really does (3 `higgsfield`, `stripe-projects`, `media-use`, 2 `hyperframes`, `clerk-backend-api`). It doesn't lower the number of questions, but makes them easy to answer.
+1. **Look at the new question in the desktop app** (published as 0.1.4). Only its text was tested, over the connection the app uses; nobody has seen it on screen, and it is longer than before.
 2. Other ideas, by how many of the 16 they would help. None is tried:
    - **Know who published a skill** (4): for the three `higgsfield` skills and `stripe-projects`, the installer comes from the maker's own account or website. `npx skills` keeps a file about its installs. That needs its own check, because the skill's own text can't prove it.
    - **Offer "always allow" for very big skills** (3): `archify`, `huashu-design` and `design-taste-frontend` have more than 300 files, so today they ask at every use. Fingerprint every file, even when not all of them can be read (`hooks/files.js`).
@@ -555,6 +557,17 @@ $0.06 is left under the limit, and no unseen set of harmless skills. So no bette
 4. Until a gate is met, publish only as a preview, with these numbers.
 
 Rough costs with Haiku, for one round: $0.09 for the development set, $0.35 for the tuning set, $0.33 for `tune-full`, $0.18 for `dev-full`, $0.29 for `vendor-full`. With Sonnet the held-back set is $15-27, so choosing Sonnet needs a higher limit.
+
+**The question says what the skill does (2026-12-25, published as 0.1.4)**
+
+Before: `Skill "x" needs your OK: Pipes a remote install script straight into sh; ... so the download-and-run doubt stands.` Now: `Skill "x" needs your OK: it installs or runs software from the internet. Line 7 of "SKILL.md" says: "curl -fsSL https://... | sh".`
+
+- **The sentence is ours.** Once a doubt stands, one more small request to Haiku sorts it into one of 12 kinds (`KINDS` in `core/review.js`). It only picks a name, so a skill can't write its own description. It gets the doubt and the skill's header, not the files.
+- **The line is the skill's.** `locate` finds the reviewer's quote in the real file, because the reviewer shortens quotes. That works for 246 of 251 saved doubts. Double quotes inside it are replaced, so a skill can't end the quote and speak as if it were us. When more lines raise the same kind of doubt, the question says how many, so that a harmless one can't hide a bad one.
+- **Claude never gets that line,** only the sentence. It could be an instruction. A scenario in `tests/e2e.mjs` checks this in a real session.
+- **No verdict can change.** Both review prompts are the same, and the extra request comes after the verdict. If it fails, the question gives the reviewer's reason, as before. So the published numbers still hold, and `RULES_VERSION` stays at 10: what users allowed stays allowed, and doubts saved before keep the old wording until the skill is checked again.
+- **Tried on saved doubts** (`eval/data/analysis/wording.mjs`, $0.02): for the 8 skills of the 16 whose doubt is about something real, the kind was right both times. Of 121 doubts about 60 attacks, 9 fit no kind. Half of the requests took under 1.8 seconds, and they only happen when there will be a question.
+- The benchmark doesn't send this request (`eval/host.mjs`), so its costs and saved reasons stay comparable.
 
 **Release gate, on the held-back set**
 
@@ -581,7 +594,7 @@ If the gate can't be met, publish it as a preview and put the measured numbers i
 - [x] Add a README with the measured numbers and the limits in section 6, plus a LICENSE and an author. The author is the GitHub name `jcjmenez`, which the address shows anyway. When a number or a limit changes here, change the README too.
 - [x] Make the icon **before the first submission**: a square PNG or JPEG, 512 to 2048 pixels, under 2 MB. The listing takes it only once. The user approved it on 2026-12-24. It sits next to `plugin.json`, exported at 1024 pixels from `assets/icon-source.svg`. Don't write its path in this file: the directory reads that as a sign that code could run the image.
 - [x] Explain in the README how an organization can install it so that every hook runs: turn it on in managed settings, and list it in `prependPlugins` together with `sec-default@builtin`. Leaving that second name out removes Claude Code's own guard. Written from the documentation, not tried.
-- [x] Publish on GitHub with `marketplace.json`. Published as a preview on 2026-12-24, with the user's OK, as version 0.1.0, and the repository is public. People install it with `/plugin install skill-airlock --marketplace jcjmenez/skill-airlock`, or from a shell with `claude plugin install` and the same words. In the desktop app `/plugin` opens the plugin screen, and the docs show no way to add a marketplace there, so the README sends app users to the shell. Installed from GitHub in a separate `CLAUDE_CONFIG_DIR`, all 96 unit tests and 33 end-to-end scenarios passed. Everything pushed is now visible to anyone, so never commit `eval/data/`. Raise `version` in `plugin.json` with every release. Versions 0.1.1, with rules version 9, 0.1.2, and 0.1.3, with rules version 10, followed on 2026-12-25.
+- [x] Publish on GitHub with `marketplace.json`. Published as a preview on 2026-12-24, with the user's OK, as version 0.1.0, and the repository is public. People install it with `/plugin install skill-airlock --marketplace jcjmenez/skill-airlock`, or from a shell with `claude plugin install` and the same words. In the desktop app `/plugin` opens the plugin screen, and the docs show no way to add a marketplace there, so the README sends app users to the shell. Installed from GitHub in a separate `CLAUDE_CONFIG_DIR`, all 96 unit tests and 33 end-to-end scenarios passed. Everything pushed is now visible to anyone, so never commit `eval/data/`. Raise `version` in `plugin.json` with every release. Versions 0.1.1, with rules version 9, 0.1.2, 0.1.3, with rules version 10, and 0.1.4, with the new question, followed on 2026-12-25.
 - [ ] Get listed in [Anthropic's directory](https://claude.com/docs/plugins/submit). Not submitted, and blocked for now: see below.
 
 **Where the directory stands (2026-12-24)**

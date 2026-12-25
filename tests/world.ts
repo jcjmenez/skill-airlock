@@ -12,6 +12,7 @@ type Options = {
   commands?: Listed[]
   answers?: string[]
   review?: (prompt: string) => string | null
+  kinds?: string[]
   store?: Record<string, unknown>
   isStoreBroken?: boolean
   directories?: string[]
@@ -52,7 +53,7 @@ export async function calm(clock: any) {
 export function world(on: any, options: Options = {}) {
   const files = new Map(Object.entries(options.files ?? {})), links = new Map(Object.entries(options.links ?? {}))
   const answers = [...(options.answers ?? [])]
-  const seen = { reviews: [] as string[], questions: [] as any[], invalidated: 0, ran: [] as string[], status: [] as (string | undefined)[], folders: [] as string[] }
+  const seen = { reviews: [] as string[], sorted: [] as string[], questions: [] as any[], invalidated: 0, ran: [] as string[], status: [] as (string | undefined)[], folders: [] as string[] }
   const commands = options.commands ?? []
 
   // On a Mac, the engine takes "C:/Users" for a path inside the current folder.
@@ -92,8 +93,10 @@ export function world(on: any, options: Options = {}) {
   on('command.register', () => ({ value: { command: 'skill-airlock' } }))
   on('state.get', (_: any, e: any) => ({ value: { value: e.key === 'rules' ? { rules: [], directories: (options.directories ?? []).map(path => ({ path, source: 'cli' })) } : e.key === 'plugins' ? options.plugins ?? [] : undefined, version: 1 } }))
   on('model.complete', (_: any, e: any) => {
-    seen.reviews.push(e.prompt)
-    const text = (options.review ?? byRule)(e.prompt)
+    // The request that only sorts the doubts for the question is kept apart from the reviews.
+    const isSorting = Boolean(e.schema?.properties?.kinds)
+    seen[isSorting ? 'sorted' : 'reviews'].push(e.prompt)
+    const text = isSorting ? (options.kinds ? JSON.stringify({ kinds: options.kinds }) : null) : (options.review ?? byRule)(e.prompt)
     const usage = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
     return { value: text === null ? { isAnswered: false, reason: 'aborted', usage } : { isAnswered: true, text, usage } }
   })

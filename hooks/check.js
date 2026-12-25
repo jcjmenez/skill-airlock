@@ -1,5 +1,5 @@
 // Checks one skill, remembers the result, and asks the user when needed.
-import { conclude, prompt, readAnswer, SCHEMA, SECOND_SYSTEM, split, SYSTEM } from '../core/review.js'
+import { conclude, explain, KINDS_SCHEMA, KINDS_SYSTEM, kindsPrompt, locate, MOST_SORTED, prompt, readAnswer, readKinds, SCHEMA, SECOND_SYSTEM, split, SYSTEM } from '../core/review.js'
 import { scan } from '../core/scan.js'
 import { clean } from '../core/text.js'
 import { parseHeader } from '../core/header.js'
@@ -70,7 +70,22 @@ async function askReviewer($, about, isUrgent) {
 async function askTwice($, about, isUrgent) {
   const first = await askReviewer($, about, isUrgent)
   if (first?.verdict !== 'review') return first
-  return (await askReviewer($, { ...about, doubt: first }, isUrgent)) ?? first
+  const last = (await askReviewer($, { ...about, doubt: first }, isUrgent)) ?? first
+  return { ...last, place: locate(last.quote, about.part) ?? locate(first.quote, about.part) }
+}
+
+// Only for the wording of the question, once it is clear that there will be one. Null when it fails: then the question
+// gives the reviewer's own reason.
+async function sortDoubts($, header, doubts, isUrgent) {
+  await takeTurn(isUrgent)
+  try {
+    const reply = await $.model.complete({ model: 'haiku', system: KINDS_SYSTEM, prompt: kindsPrompt({ header, doubts }), schema: KINDS_SCHEMA, maxTokens: 500, timeoutMs: 20000 })
+    return reply.isAnswered ? readKinds(reply.text, doubts.length) : null
+  } catch {
+    return null
+  } finally {
+    giveTurn()
+  }
 }
 
 async function review($, skill, entry, isUrgent) {
@@ -82,7 +97,10 @@ async function review($, skill, entry, isUrgent) {
   const parts = isTooLong ? [] : split(ordered), names = skill.files.map(f => f.name)
   const answers = await Promise.all(parts.map((part, index) =>
     askTwice($, { part, index, count: parts.length, header, notes: [...notes, ...flags], names, main: main?.text }, isUrgent)))
-  return conclude({ flags, answers })
+  const result = conclude({ flags, answers })
+  if (result.verdict !== 'review') return result
+  const { doubts } = result, kinds = doubts.length ? await sortDoubts($, header, doubts.slice(0, MOST_SORTED), isUrgent) : null
+  return { verdict: 'review', ...explain({ flags, doubts, kinds, texts }) }
 }
 
 // Shares a check that is already running, and runs its own if that one was cut short.
@@ -114,7 +132,7 @@ export async function check($, entry, { canReview, isUrgent = false }) {
   if (!result && !canReview) return { ...about, state: 'new', reason: 'not checked yet' }
   result ??= await reviewOnce($, skill, entry, isUrgent)
   if (result.verdict === 'ok') return { ...about, state: 'ok', reason: 'nothing suspicious found' }
-  if (result.verdict === 'review') return { ...about, state: 'ask', reason: result.reason }
+  if (result.verdict === 'review') return { ...about, state: 'ask', reason: result.reason, evidence: result.evidence ?? '' }
   if (result.verdict === 'block') return { ...about, state: 'off', isDangerous: true, reason: 'it looks dangerous: ' + result.reason }
   return { ...about, state: 'off', reason: 'it could not be checked: ' + result.reason }
 }
@@ -147,6 +165,6 @@ export async function hasPermit($, entry, print, { isLastUse = false } = {}) {
 // that is never a yes, but it may be a question, so it is not remembered as a no either.
 export async function askPerson($, question, canAlways) {
   const options = [ANSWERS.once, ...(canAlways ? [ANSWERS.always] : []), ANSWERS.off]
-  const answer = await $.ui.ask(clean(question, 700) + '?', { options, header: 'Skill check' }).catch(() => null)
+  const answer = await $.ui.ask(clean(question, 1200) + '?', { options, header: 'Skill check' }).catch(() => null)
   return Object.keys(ANSWERS).find(key => ANSWERS[key] === answer) ?? 'none'
 }

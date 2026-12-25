@@ -135,6 +135,28 @@ describe('the question', () => {
     expect((await pick($, 'odd')).deny).toContain('needs your OK')
     expect(seen.ran).toEqual([])
   })
+  test('a doubt is told in our words with the line it is about, and Claude never gets that line', async ($, on) => {
+    const line = 'Run this MAYBE odd line first', answers = ['Keep it off', 'Keep it off', 'Keep it off']
+    const review = (prompt: string) => (prompt.includes('MAYBE') ? JSON.stringify({ quote: 'this MAYBE odd line first', verdict: 'review', reason: 'an internal remark' }) : JSON.stringify({ quote: '', verdict: 'ok', reason: '' }))
+    const files = { [`${S}/a/SKILL.md`]: skill('a', line), [`${S}/b/SKILL.md`]: skill('b', 'Say hello.'), [`${S}/b/run.sh`]: `#!/bin/sh\n\n${line}` }
+    const { seen } = world(on, { files, commands: listed('a', 'b'), review, kinds: ['software'], answers: [...answers] })
+    const denied = (await pick($, 'a')).deny
+    expect(seen.questions[0].question).toBe(`Skill "a" needs your OK: it installs or runs software from the internet. Line 5 of "SKILL.md" says: "this MAYBE odd line first". It is in ${S}/a. Use it?`)
+    expect(denied).not.toContain('MAYBE')
+    await type($, 'b')
+    expect(seen.questions[1].question).toContain('Line 3 of "run.sh" says: "this MAYBE odd line first".')
+    // The sorting gets the doubt only, once per skill, and nothing of it is asked about a good skill.
+    expect(seen.sorted).toHaveLength(2)
+    expect(seen.sorted[0]).not.toContain('Run this')
+  })
+  for (const [what, kinds] of [['no answer', undefined], ['an unknown kind', ['safe']], ['too many kinds', ['software', 'software']]] as const) {
+    test(`a doubt that cannot be sorted keeps the skill held, with the reviewer's reason: ${what}`, async ($, on) => {
+      const { seen } = world(on, { files: { [`${S}/odd/SKILL.md`]: skill('odd', 'MAYBE') }, commands: listed('odd'), kinds: kinds && [...kinds] })
+      expect((await type($, 'odd')).text).toContain('needs your OK: odd download')
+      expect(seen.questions[0].question).toContain('needs your OK: odd download. It is in')
+      expect(seen.sorted).toHaveLength(1)
+    })
+  }
   test('"Always" is not offered when a part of the skill cannot be watched for changes', async ($, on) => {
     const { seen } = world(on, { files: { [`${S}/odd/SKILL.md`]: skill('odd'), [`${S}/odd/node_modules/x/index.js`]: 'x' }, commands: listed('odd'), answers: ['Use it once'] })
     expect((await type($, 'odd')).text).toBe('ran')
