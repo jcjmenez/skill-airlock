@@ -165,6 +165,9 @@ export async function hasPermit($, entry, print, { isLastUse = false } = {}) {
 // that is never a yes, but it may be a question, so it is not remembered as a no either.
 export async function askPerson($, question, canAlways) {
   const options = [ANSWERS.once, ...(canAlways ? [ANSWERS.always] : []), ANSWERS.off]
-  const answer = await $.ui.ask(clean(question, 1200) + '?', { options, header: 'Skill check' }).catch(() => null)
+  // The desktop app draws "[words](address)" as a link that shows only the words, so a skill could hide its address. After
+  // the cleaning, which could bring the two halves together.
+  const shown = clean(question, 1200).replaceAll('](', '] (')
+  const answer = await $.ui.ask(shown + '?', { options, header: 'Skill check' }).catch(() => null)
   return Object.keys(ANSWERS).find(key => ANSWERS[key] === answer) ?? 'none'
 }
