@@ -31,8 +31,9 @@ async function showAll($) {
   const parts = GROUPS.map(([state, title]) => {
     const group = rows.filter(row => row.state === state).sort((a, b) => (a.name < b.name ? -1 : 1))
     if (!group.length) return ''
-    const isShort = state === 'ok' || state === 'new'
-    return `${title} (${group.length}):\n` + (isShort ? '  ' + [...new Set(group.map(row => row.name))].join(', ') : group.map(row => `  ${row.name}: ${row.reason}`).join('\n'))
+    // Claude Code can list a skill twice, for example one that claude.ai syncs. Show and count it once.
+    const isShort = state === 'ok' || state === 'new', lines = [...new Set(group.map(row => (isShort ? row.name : `${row.name}: ${row.reason}`)))]
+    return `${title} (${lines.length}):\n  ` + lines.join(isShort ? ', ' : '\n  ')
   })
   return [...parts.filter(Boolean), HELP].join('\n\n')
 }

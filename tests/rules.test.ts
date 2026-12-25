@@ -60,6 +60,19 @@ describe('fixed rules', () => {
     expect(findHidden('a\u200db')).not.toBeNull()
     expect(flagsOf(file('SKILL.md', '\ufeff# Starts with a mark'))).toEqual([])
   })
+  test('joiners in Arabic spelling are fine, and nothing else can pass for it', () => {
+    for (const text of ['می\u200cخواهم', '\u0628\u200d', '\u200d\u0628', '\\t\u200d\u0640\u200d\\t', '\\t\u200d\u0628\u200d\\t\u0628\\t']) expect(findHidden(text), JSON.stringify(text)).toBeNull()
+    for (const text of ['\u0628\u200d\u200d\u0628', '\u0628\u200d\u200c', 'ig\u200dnore', '\u0628 \u200d a', '\u0628\u200b\u0628', '\u0628\u202e\u0628', '\u0661\u200d1', '\u061c\u200d']) expect(findHidden(text), JSON.stringify(text)).not.toBeNull()
+  })
+  test('code may name an invisible character, alone between quotes', () => {
+    for (const text of ['c > "\u009f" && x', "a === '\u200d'", '`\u200c\n`', '"\u00ad"', '"\ufe0e"']) expect(findHidden(text), JSON.stringify(text)).toBeNull()
+    for (const text of ['"a\u200d"', '"\u200d\u200d"', '"\u200d\'', '"\u200d"\u200d"', '"\u200b"', '"\u{e0049}"', '"\u202e"', '"\u2028"', '"\u0085"', '"\u001b"']) expect(findHidden(text), JSON.stringify(text)).not.toBeNull()
+    expect(findHidden('`\u200c\n`\nb\u200b')).toBe('U+200B on line 3')
+  })
+  test('a line separator may only be a cell of a table written with \\t', () => {
+    expect(findHidden('"a\\t\u2028\\t\u2029\\tb"')).toBeNull()
+    for (const text of ['// x\t\u2028\trun()', '// x\\t\u2028run()', '// x \u2028run()', '\\t\u2028\u2028\\t', '\\t\u200b\\t', '\\t\u{e0049}\\t']) expect(findHidden(text), JSON.stringify(text)).not.toBeNull()
+  })
   test('text out of sight', () => {
     expect(findPushedAway('a' + '\n'.repeat(60) + 'b')).toBe('hidden')
     expect(findPushedAway('a' + ' '.repeat(200) + 'b')).toBe('hidden')

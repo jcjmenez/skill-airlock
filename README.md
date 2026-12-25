@@ -27,6 +27,12 @@ You need Claude Code 2.1.339 or later. In a session, type:
 /plugin install skill-airlock --marketplace jcjmenez/skill-airlock
 ```
 
+If you use the desktop app, run this in a terminal instead, and then start a new session:
+
+```bash
+claude plugin install skill-airlock --marketplace jcjmenez/skill-airlock
+```
+
 There is no API key, no account and nothing else to set up. When the plugin is running, you see a quiet "skill check on".
 
 Skills you already had are checked too. That happens in the background when a session starts, or when you first use one. A short skill takes a few seconds. One with 3.9 MB of text took 17 seconds in our test. After that the result is remembered until the skill changes.
@@ -69,7 +75,7 @@ What to know about these numbers:
 - **The size of the test matters too.** With 127 skills, the real rate of questions is probably between 8% and 19%.
 - **Many of the questions have a reason.** Half of the 16 were held by a fixed rule, for example for a bundled program. Four more tell Claude to run a downloaded installer. We didn't read the 16 by hand, so we can't say how many were truly harmless.
 - **Long skills need an OK more often:** 12 of 30, against 4 of 97 short ones.
-- The attacks were measured with a slightly older version than the popular skills. Since then only fixed rules changed, mainly so that longer skills can be read.
+- The attacks were measured with a slightly older version than the popular skills. Since then only fixed rules changed, mainly so that longer skills can be read. The latest change, to the rule for invisible characters, made no difference for any of the skills we tested.
 - Before the test of the popular skills we already knew how many of them the fixed rules would hold. We didn't change anything because of it.
 - The numbers are for Claude Haiku 5.5, which is what `haiku` means on Claude accounts. On Bedrock, Google Cloud and Foundry it's an older model that we didn't measure.
 
@@ -85,7 +91,7 @@ The attacks come from [MaliciousSkillBench](https://huggingface.co/datasets/Prot
 - Skills with compressed files, PDFs, a file over 1 MB or more than 4 MB of text always need your OK, because they can't be read in full.
 - For skills from MCP servers, only the main text is checked, not other files the server offers.
 - It doesn't run where plugins don't, such as WSL and most SSH sessions in the desktop app, or with `--bare` or `--safe-mode`. If the plugin doesn't load, nothing is checked and nothing tells you, so look for "skill check on".
-- It was tested on macOS with Claude Code 2.1.358. Windows, Linux, the desktop app's own dialogs and real Team or Enterprise logins are not tested yet.
+- It was tested on macOS with Claude Code 2.1.358. In the desktop app, the questions were tried for skills you type and for agents, not yet for skills that Claude picks. Windows, Linux and real Team or Enterprise logins are not tested yet.
 
 ## For organizations
 

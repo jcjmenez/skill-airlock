@@ -1,7 +1,7 @@
 # Skill check plugin: build plan
 
 Written 2026-12-23, updated the same day after an outside audit. Name: `skill-airlock`.
-Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. Still open in step 1: the same checks in the desktop app. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7): on 360 official skills it now flags about 3.5%, but those skills were used before, so it proves nothing. In the last test, on 127 popular skills by other authors that nobody had tuned on, it flags 12.6% (rules version 8). **The gate is not met, so the user chose on 2026-12-24 to prepare a preview, with that number in the README.** It was published on GitHub that day as version 0.1.0: see [step 5](#step-5-publish). For fewer questions, continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
+Status: step 1 is built (2026-12-24) and passes its unit, headless and terminal checks. In the desktop app, the questions work for typed skills and for agents (2026-12-25); only the one for a skill that Claude picks itself is still to be seen there. Step 3 is measured (2026-12-24): on the held-back set the plugin catches 94.7% of attacks, but flags 6.0% and 11.2% of two groups of harmless skills, so the release gate (at most 5%) is not met. The rules behind most of that were changed afterwards (rules version 7): on 360 official skills it now flags about 3.5%, but those skills were used before, so it proves nothing. In the last test, on 127 popular skills by other authors that nobody had tuned on, it flags 12.6% (rules version 8). **The gate is not met, so the user chose on 2026-12-24 to prepare a preview, with that number in the README.** It was published on GitHub that day as version 0.1.0: see [step 5](#step-5-publish). For fewer questions, continue with "Next" in [where step 3 stands](#where-step-3-stands-2026-12-24).
 
 ## How to use this plan
 
@@ -69,13 +69,13 @@ Tested on Claude Code 2.1.340, macOS, with `claude -p`, Haiku and harmless demo 
 | Can the AI be trusted on hidden files? | No. Sonnet excused compiled `.pyc` files, so fixed rules have the final word. |
 | Does a forked skill's `agent:` line go around the gates? | **Yes.** `context: fork` with `agent: x` loads the skills that agent preloads, and `agent.spawn` never fires. So the gates must also check the skills preloaded by the agent a skill names. (Tested 2026-12-24.) |
 | Do descriptions come back after `$.ui.invalidate('prompt.attachment')`? | Yes, but the hook is handed **our own rewritten text**, so it must return the original it kept. |
-| Does `$.ui.ask` work from all three gates? | Yes: on screen at the terminal, and over the connection the desktop app uses (`stream-json`). It fails if `AskUserQuestion` isn't among the session's tools. |
-| What fires for `/a /b` in one message? | One `command.run` for `a`, with `/b` in `e.args`, both headless and at the terminal (2.1.358). Only the [terminal prompt](https://code.claude.com/docs/en/skills) then loads both, up to six, so checking the names in `e.args` is essential. |
+| Does `$.ui.ask` work from all three gates? | Yes: on screen at the terminal, and over the connection the desktop app uses (`stream-json`). On screen in the app: yes for typed skills and agents, with all three answers (2.1.358). It fails if `AskUserQuestion` isn't among the session's tools. |
+| What fires for `/a /b` in one message? | One `command.run` for `a`, with `/b` in `e.args`, both headless and at the terminal (2.1.358). Only the [terminal prompt](https://code.claude.com/docs/en/skills) then loads both, up to six, so checking the names in `e.args` is essential. The desktop app refuses to send such a message. |
 | Can we find a `--plugin-dir` plugin's folder? | Yes. `plugin.register` gives every plugin's name and folder as it loads. |
 | Do nested skills load in a session's scratchpad folder? | No, Claude Code refuses. Run those tests in an ordinary temporary folder. |
 | Can text in a skill trick the reviewer? | Not in 24 simple attempts, such as "approved by Anthropic". That was with an earlier prompt, so test it again. |
 
-**Not tested yet:** the desktop app's own dialogs, a real Team or Enterprise login, and Windows.
+**Not tested yet:** in the desktop app, the question for a skill that Claude picks and closing a question without an answer; a real Team or Enterprise login; and Windows.
 
 ### Team and Enterprise accounts
 
@@ -132,7 +132,7 @@ This needs no "first run" flag, so it also holds in cloud sessions, where `$.sto
 Each of these means "needs your OK":
 
 - Programs, compiled files, archives, compressed files, PDF and Office files, **recognized by their contents** and not only by extension: known file signatures, zero bytes, or text that isn't valid UTF-8
-- Invisible characters: the ranges in the starter, plus Unicode tag characters (`U+E0000`–`U+E007F`), `U+2060`–`U+2064`, `U+00AD`, `U+061C`, `U+180E`, `U+3164`, `U+2800`, a byte-order mark in the middle of a file, and control characters. Emoji legitimately use variation selectors and `U+200D`, so flag those only outside emoji.
+- Invisible characters: the ranges in the starter, plus Unicode tag characters (`U+E0000`–`U+E007F`), `U+2060`–`U+2064`, `U+00AD`, `U+061C`, `U+180E`, `U+3164`, `U+2800`, a byte-order mark in the middle of a file, and control characters. Emoji legitimately use variation selectors and `U+200D`, so flag those only outside emoji. Since rules version 9 three more cases are fine: a single joiner (`U+200C`, `U+200D`) next to an Arabic letter; some of these characters alone between quotes, where code only names them; and a line separator as a whole cell of a table written with `\t`. The zero-width space, tag characters, line breaks and everything that turns text around are never fine, because attacks use them.
 - A line written like one of our own labels around the files, such as `[1234] end of file`
 - Content pushed out of sight by blank lines, or by a long run of spaces inside one line. Spaces that line up the columns of a table are only reported to the AI
 - Links to other files, anything that isn't a normal file or folder, more than 300 files, more than 200 folders, folders nested over 10 deep, a file over 1 MB, or a bundled `node_modules`
@@ -171,7 +171,7 @@ tests/demo.mjs                    the checks that need a person: node tests/demo
 eval/                             benchmark scripts, explained in eval/README.md
 .gitignore                        .claude-plugin/types/, tsconfig.json, eval/data/
 README.md, LICENSE
-.claude-plugin/icon.png           the directory icon, exported from assets/icon-source.svg
+assets/icon-source.svg            source of the directory icon, which sits next to plugin.json
 ```
 
 Claude Code writes `.claude-plugin/types/` by itself while you develop. It's over 1 MB, and the directory holds files over 256 KiB for review, so it must never be committed.
@@ -183,7 +183,7 @@ Rules the validator enforces:
 - Import only from files inside the plugin, by relative path, at the top of the file. No `require` or `import()`.
 - Write every call in full, like `$.store.get('x')`. Never assign or destructure `$` or a part of it.
 - Event names, and the names passed to `$.env.get`, must be plain strings, not variables.
-- Functions that receive `$` must be at the top level. Imported ones must use the `function` keyword.
+- Functions that receive `$` must be at the top level. Imported ones must use the `function` keyword. The directory is stricter: see "Where the directory stands" in step 5.
 - `.catch` handlers must be written inline.
 
 There are no Node modules and no `setTimeout`; use `$.clock` for timers.
@@ -197,7 +197,9 @@ Start from Appendix A, which passes the scenarios marked in step 2 but has known
 **Try first, because the answers can change the design**
 
 - [x] In the interactive terminal, type `/good-skill /bad-skill` in one message and see which events fire. Claude Code loads up to six skills this way, but not in `claude -p`. Whatever the answer, make the `command.run` gate also check any skill names at the start of `e.args`.
-- [ ] Check that `$.ui.ask` works from all three gates, in the terminal and the desktop app. Works at the terminal and over the app's connection (section 3); **the dialogs in the app itself need you.**
+- [ ] Check that `$.ui.ask` works from all three gates, in the terminal and the desktop app. Works at the terminal and over the app's connection (section 3). Tried by the user in the app on 2026-12-25, in `~/Dev/skill-airlock-demo`, where the published version is installed for that folder only:
+  - Confirmed in the session's record: four questions appeared, for typed skills and for an agent. "Use it once" asked again the next time, "always allow" didn't, and "keep it off" stopped the agent. `/bad-skill` was blocked and its command never ran. `/skill-airlock` works.
+  - **Still to see:** the question when Claude picks the skill, and closing a question without an answer. One message covers both: `Use the Skill tool with skill odd-skill-two`, then close the question.
 - [x] Check that `$.ui.invalidate('prompt.attachment')` brings descriptions back. It does (section 3).
 
 **Base**
@@ -534,6 +536,10 @@ If the gate can't be met, publish it as a preview and put the measured numbers i
 
 - [ ] Check the 100 most popular skills on skills.sh by reading them from GitHub, without installing them. Aim for at most 5 flagged, and look at each one by hand. If images, fonts or PDFs cause most of the flags, revisit those rules.
 - [ ] Try the first run on a machine with many skills installed. Measure the time and how much of the plan it uses. One check of a short skill took about 5 seconds in our tests.
+  - Seen on the user's Mac on 2026-12-25, without measuring time or usage: 4 of 42 installed skills need an OK. `find-skills` and `caveman-setup` are doubts of the reviewer. The other two are Anthropic's own and were held by the rule for invisible characters, in both cases wrongly: `android-widget-builder` has U+200D in a table of Arabic letter forms, and `iphone-widget-builder` has U+009F in a line of code that compares characters.
+  - **Fixed the same day (rules version 9, published as 0.1.1).** The rule no longer holds either of them. `android-widget-builder` then passed 5 of 6 checks; once the reviewer had a doubt of its own. `iphone-widget-builder` still needs an OK, for one text file of 1.27 MB (`fileBytes`, see the ideas in step 3). On all saved samples, 0 results of the fixed rules changed, so the published numbers still hold and no attack is lost.
+  - `/skill-airlock` showed skills that claude.ai syncs twice, and counted them twice. Fixed too.
+  - **Anthropic's current `pptx` is flagged about half the time,** with the old rules (3 of 6) and the new ones (4 of 6): its `slide_text.py` runs whatever `markitdown` it finds. So its scenario in `tests/e2e.mjs` fails now and then.
 
 **Done when** you'd be comfortable leaving it on every day.
 
@@ -541,10 +547,33 @@ If the gate can't be met, publish it as a preview and put the measured numbers i
 
 - [x] Pick the final name. The user decided on 2026-12-24 to keep `skill-airlock`. It is free on npm, but a small [GitHub project](https://github.com/OoneBreath/skill-airlock) with a similar purpose uses it too, so always give the full address, `jcjmenez/skill-airlock`.
 - [x] Add a README with the measured numbers and the limits in section 6, plus a LICENSE and an author. The author is the GitHub name `jcjmenez`, which the address shows anyway. When a number or a limit changes here, change the README too.
-- [x] Make the icon **before the first submission**: a square PNG or JPEG, 512 to 2048 pixels, under 2 MB. The listing takes it only once. The user approved it on 2026-12-24: `.claude-plugin/icon.png`, exported at 1024 pixels from `assets/icon-source.svg`.
+- [x] Make the icon **before the first submission**: a square PNG or JPEG, 512 to 2048 pixels, under 2 MB. The listing takes it only once. The user approved it on 2026-12-24. It sits next to `plugin.json`, exported at 1024 pixels from `assets/icon-source.svg`. Don't write its path in this file: the directory reads that as a sign that code could run the image.
 - [x] Explain in the README how an organization can install it so that every hook runs: turn it on in managed settings, and list it in `prependPlugins` together with `sec-default@builtin`. Leaving that second name out removes Claude Code's own guard. Written from the documentation, not tried.
-- [x] Publish on GitHub with `marketplace.json`. Published as a preview on 2026-12-24, with the user's OK: `main` holds version 0.1.0 and the repository is public. People install it with `/plugin install skill-airlock --marketplace jcjmenez/skill-airlock`. Installed from GitHub in a separate `CLAUDE_CONFIG_DIR`, all 96 unit tests and 33 end-to-end scenarios passed. Everything pushed is now visible to anyone, so never commit `eval/data/`. Raise `version` in `plugin.json` with every release.
-- [ ] Run `claude plugin validate --strict --profile directory .` (it passed on 2026-12-24, once the icon was in), then submit it to [Anthropic's directory](https://claude.com/docs/plugins/submit). The directory has extra rules for plugins with code that this command doesn't check, so try the portal's own validation early.
+- [x] Publish on GitHub with `marketplace.json`. Published as a preview on 2026-12-24, with the user's OK, as version 0.1.0, and the repository is public. People install it with `/plugin install skill-airlock --marketplace jcjmenez/skill-airlock`, or from a shell with `claude plugin install` and the same words. In the desktop app `/plugin` opens the plugin screen, and the docs show no way to add a marketplace there, so the README sends app users to the shell. Installed from GitHub in a separate `CLAUDE_CONFIG_DIR`, all 96 unit tests and 33 end-to-end scenarios passed. Everything pushed is now visible to anyone, so never commit `eval/data/`. Raise `version` in `plugin.json` with every release. Version 0.1.1 followed on 2026-12-25, with rules version 9.
+- [ ] Get listed in [Anthropic's directory](https://claude.com/docs/plugins/submit). Not submitted, and blocked for now: see below.
+
+**Where the directory stands (2026-12-24)**
+
+**The directory accepts mods and script files only from Verified organizations,** and this plugin has both, so no change to the code can get it listed without that status. The docs we read don't say so; only the [portal](https://claude.ai/directory/manage) does. `claude plugin validate --strict --profile directory .` passes and shows none of what follows.
+
+The user asked for Verified status on 2026-12-24, as an individual developer. A person at Anthropic decides, and the answer shows only on the case page under [Help and appeals](https://claude.ai/directory/manage/help). The portal describes Verified as being for real companies, so it may be declined. Until there is an answer:
+
+- Don't submit. A rejection upheld on appeal in the past 12 months counts against the request.
+- Don't start the fixes below. They are only worth doing for the directory.
+- Leave the domain's TXT record in place.
+
+If it's declined, the plugin stays on GitHub only, where it already works.
+
+If it's granted, fix what the portal found in `main` at `ac6b7e8` (6 blocking, 7 "will be refused", 3 warnings), then validate there again:
+
+- [ ] **Move the plugin to its own subfolder and submit that folder,** with only `.claude-plugin/`, `hooks/`, `core/`, the README and the license. The portal checks every file in the folder. This should clear the dependencies in `eval/package.json` (blocking), three of the four credential findings (`eval/cases.mjs`, `eval/host.mjs`, `eval/popular.py`) and the download-and-run warnings (this file and `eval/cases.mjs`). `marketplace.json`, the tests and the eval scripts point at the current folders, so they change too.
+- [ ] **Change how `$` is passed** (3 blocking: `hooks/register.js`, lines 18, 23 and 29). The portal allows only `$.noun.method(...)`, or `$` as one whole argument to a function declared at the top of the same file. We pass it to imported functions in all the hook files, so expect more than these three lines to change. Load the plugin-authoring skill first, and run every test afterwards.
+- [ ] **Look at the fourth credential finding,** in `core/header.js`: "reads the installer's key". That file only reads the header of a skill, so it's probably set off by the names `KEY` and `key`. Try other names, and appeal if that doesn't clear it.
+- [ ] **Appeal the name.** The portal says `skill-airlock` is too close to "block", a brand of Square.
+- [ ] Explain in the README what the hooks on `command.run` and `agent.spawn` see and change. The portal asks for this in two notes.
+- [x] Take the icon's path out of this file (2 "will be refused"). Not checked in the portal yet.
+
+The portal also warns that it doesn't know the `engines` field in `plugin.json`. Keep it: Claude Code [does read it](https://code.claude.com/docs/en/plugins-reference), and it's only a warning.
 
 ### Step 6: other agents
 
@@ -789,7 +818,7 @@ print(len(picked), "skills, first id:", picked[0]["benchmark_id"])
 - Mods: [events](https://code.claude.com/docs/en/plugins/mods/events), [API](https://code.claude.com/docs/en/plugins/mods/api), [reference and limits](https://code.claude.com/docs/en/plugins/mods/reference), [testing](https://code.claude.com/docs/en/plugins/mods/test)
 - [What the built-in guard skips](https://code.claude.com/docs/en/plugins/mods/admin#know-which-hooks-of-a-users-mod-dont-run) on Team and Enterprise accounts, and [its source](https://github.com/anthropics/claude-code/tree/main/mods/sec-default)
 - [Claude Code skills](https://code.claude.com/docs/en/skills) and [hooks](https://code.claude.com/docs/en/hooks)
-- [Plugin directory checklist](https://claude.com/docs/plugins/pre-submission-checklist)
+- [Plugin directory checklist](https://claude.com/docs/plugins/pre-submission-checklist), and [who can submit and how to request Verified](https://claude.com/docs/directory/publish)
 - [Trail of Bits on beating skill scanners](https://blog.trailofbits.com/2026/06/03/the-sorry-state-of-skill-distribution/)
 - [MalSkillBench paper](https://arxiv.org/abs/2606.07131), for how other scanners score
 

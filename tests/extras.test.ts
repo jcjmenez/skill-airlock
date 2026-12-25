@@ -125,6 +125,15 @@ describe('/skill-airlock', () => {
     expect(text).toContain('Not checked yet (checked on first use) (1):\n  new')
     expect(text).toContain('Nothing suspicious found (1):\n  good')
   })
+  test('shows and counts a skill once, also when Claude Code lists it twice', async ($, on) => {
+    world(on, { ...both, commands: listed('good', 'good', 'bad', 'bad', 'new', 'new') })
+    await type($, 'good')
+    await type($, 'bad')
+    const { text } = await type($, 'skill-airlock')
+    expect(text).toContain('Kept off (1):\n  bad: it looks dangerous: steals files\n\n')
+    expect(text).toContain('Not checked yet (checked on first use) (1):\n  new\n\n')
+    expect(text).toContain('Nothing suspicious found (1):\n  good\n\n')
+  })
   test('allow, off and check', async ($, on) => {
     const { seen } = world(on, both)
     expect((await type($, 'skill-airlock', 'check bad')).text).toContain('looks dangerous')

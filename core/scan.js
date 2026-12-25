@@ -3,7 +3,7 @@ import { KNOWN_FILES } from './known-files.js'
 import { clean } from './text.js'
 
 // Raise this whenever a rule, a limit or the reviewer's prompt changes: every skill is then checked again.
-export const RULES_VERSION = 8
+export const RULES_VERSION = 9
 
 // reviewBytes is all the text of a skill together. Every part of it is read, about 70 requests at the most. That takes a
 // while, but only once for each version of a skill, and popular skills with a lot of reference pages do get that big.
@@ -58,13 +58,22 @@ function classify(file) {
 const FLAG_OF_A_NATION = /\u{1f3f4}\u{e0067}\u{e0062}(?:\u{e0065}\u{e006e}\u{e0067}|\u{e0073}\u{e0063}\u{e0074}|\u{e0077}\u{e006c}\u{e0073})\u{e007f}/gu
 const STYLED_EMOJI = /([\p{Extended_Pictographic}\p{Emoji_Modifier}0-9#*])[\ufe0e\ufe0f]/gu
 const JOINED_EMOJI = /(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}])\u200d(?=\p{Extended_Pictographic})/gu
+// Arabic spelling uses joiners, one at a time and next to a letter. Two in a row, or one between Latin letters, stay hidden.
+const JOINED_ARABIC = /(?<=(?=\p{L})\p{Script_Extensions=Arabic})[\u200c\u200d](?![\u200c\u200d])|(?<![\u200c\u200d])[\u200c\u200d](?=(?=\p{L})\p{Script_Extensions=Arabic})/gu
+// Code that looks for such a character has to name it: alone between quotes, where it hides nothing. Left out on purpose are
+// the zero-width space, which attacks use, tag characters, which spell words, and whatever breaks a line or turns the text around.
+const NAMED = /(["'`])(\s?)[\u0080-\u0084\u0086-\u009f\u00ad\u200c\u200d\ufe0e\ufe0f](\s?)\1/gu
+// A line separator that is a whole cell of a table written with \t. Not with real tabs: in code it could end a comment there.
+const SEPARATOR_CELL = /(?<=\\t)[\u2028\u2029](?=\\t)/gu
 const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb\u{e0000}-\u{e0fff}]/u
 
-// The first invisible character, such as "U+200B on line 3", or null. Normal emoji are fine.
+// The first invisible character, such as "U+200B on line 3", or null.
+// Normal emoji, Arabic spelling, and a character that is only named are fine.
 export function findHidden(text) {
   let rest = text
-  if (/[\u200d\ufe0e\ufe0f\u{e007f}]/u.test(text)) {
-    rest = text.replace(FLAG_OF_A_NATION, '').replace(STYLED_EMOJI, '$1').replace(JOINED_EMOJI, '')
+  if (HIDDEN.test(text)) {
+    rest = text.replace(NAMED, '$1$2$3$1').replace(FLAG_OF_A_NATION, '').replace(STYLED_EMOJI, '$1').replace(JOINED_EMOJI, '')
+      .replace(JOINED_ARABIC, '').replace(SEPARATOR_CELL, '')
   }
   const m = HIDDEN.exec(rest)
   if (!m) return null
