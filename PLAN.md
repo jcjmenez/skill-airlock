@@ -170,6 +170,7 @@ core/                             portable: header, fixed rules, reviewer prompt
 tests/*.test.ts                   unit tests: claude plugin test
 tests/e2e.mjs                     the headless scenarios of step 2: node tests/e2e.mjs
 tests/demo.mjs                    the checks that need a person: node tests/demo.mjs
+.github/workflows/tests.yml       runs the unit tests on GitHub
 eval/                             benchmark scripts, explained in eval/README.md
 .gitignore                        .claude-plugin/types/, tsconfig.json, eval/data/
 README.md, LICENSE
@@ -300,7 +301,13 @@ To prove that commands inside a bad skill never run, have the demo skill run `to
 | One text file of just under 4 MB, of 4 MB, and one byte more | The first works, the others are held | Passes (2026-12-25) |
 | Skill with 700 files and a `node_modules` folder, allowed with "always" | Works without a new question until a file that wasn't read changes | Passes (2026-12-25) |
 
-**Done when** all rows pass and the unit tests run in GitHub Actions. Try the GitHub Actions part early: Claude Code has to be installed there, and `claude plugin test` can refuse to run if plugin code is switched off on that machine.
+**Done when** all rows pass and the unit tests run in GitHub Actions.
+
+**The unit tests run on GitHub (2026-12-28).** `.github/workflows/tests.yml` installs the newest Claude Code from npm on Linux, then runs `claude plugin test` and `claude plugin validate --strict .`. All 118 tests passed there with 2.1.358, without a login.
+
+- It runs on every push and once a day, because a new Claude Code version can break the plugin without any change here. The daily run only starts once the file is on `main`, and GitHub turns it off after 60 days without activity in the repository.
+- Both commands fail on a copy with a syntax error in a hook file, tried on the Mac.
+- It doesn't start a real session. The scenarios in `tests/e2e.mjs` need a login, so run them by hand before a release.
 
 ### Step 3: detection quality (the biggest risk)
 
@@ -548,11 +555,14 @@ Half of the questions were fair, and half were false alarms. Two of the false al
 $0.04 is left under the limit, and no unseen set of harmless skills. So no better number can be claimed without new skills and a higher limit.
 
 1. **The new question is checked in the desktop app** (2026-12-25): it fits. A link in it could hide its address, which is fixed in 0.1.5: see "Seen on screen" below. Nobody has seen a fixed line on screen yet. For that, a demo skill needs a line such as "Follow the steps in [the official guide](https://guide.example.invalid/x)".
-2. **Start here:** pick one of these ideas with the user. The numbers say how many of the 16 each would help. Only the crossed-out one is done:
-   - **Know who published a skill** (4): for the three `higgsfield` skills and `stripe-projects`, the installer comes from the maker's own account or website. `npx skills` keeps a file about its installs. That needs its own check, because the skill's own text can't prove it.
+2. **Start here:** pick one of these ideas with the user. The numbers say how many of the 16 each would help. Only the crossed-out one is done. They were looked at again on 2026-12-28 with saved data, and together they would free very few skills:
+   - **Know who published a skill** (4): for the three `higgsfield` skills and `stripe-projects`, the installer comes from the maker's own account or website. `npx skills` keeps a file about its installs. That needs its own check, because the skill's own text can't prove it. Probably not worth it: an attacker's skill also installs from the attacker's own account, so a match proves little, and three of the four questions are fair.
    - ~~Offer "always allow" for very big skills~~ (3): done, published as 0.1.6. See "Big skills can be allowed for good" below.
    - **Tell the reviewer that the other parts are judged too** (1, `seo-geo`): it doubted scripts "not shown" that were in part 2.
-   - **Look at what a `.claude-plugin/` folder can really do** (1, `seo-geo`): its `plugin.json` names only skills and commands, and there is no code. But 32 of 357 attacks have such a folder, so measure those first.
+   - **Look at what a `.claude-plugin/` folder can really do** (1, `seo-geo`): its `plugin.json` names only skills and commands, and there is no code. But 32 of 357 attacks have such a folder, so measure those first. Measured on 2026-12-28 on `tune-full` and `dev-full`:
+     - All 32 attacks come from one source, SRC002. Only this rule holds them, and none of the folders names or contains hooks, servers, monitors, modules or programs.
+     - In the saved runs the reviewer alone caught them in 63 of 64 checks. But it got the rule's finding as a note, so ask it again without the note before changing the rule. That needs a higher limit.
+     - Of the 256 popular skills it would probably free one, `design-doc-mermaid`. `seo-geo` also needs the point above, and `huashu-design` is held anyway.
    - **Call audio "audio"** (2): 56 MP3 files are held as "program or compiled file". Not holding them, like images, would free 1 of the 256 popular skills from the fixed rules, but the reviewer doubts that one too.
 3. **For long skills,** the parts could be combined differently (`conclude` in `core/review.js`). Don't let the other parts vouch for a doubtful one: an attacker could add harmless text to hide in. `eval/second.mjs --long` tries a change on long skills only. Runs now save which part each request was about, so nothing has to be guessed.
 4. Until a gate is met, publish only as a preview, with these numbers.
