@@ -1,0 +1,30 @@
+name: Tests
+
+# Also once a day, because a new Claude Code version can break the plugin without any change here.
+on:
+  push:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the newest Claude Code
+        run: |
+          npm install --global @anthropic-ai/claude-code@latest
+          claude --version
+      # Neither needs a login or a model.
+      - name: Unit tests
+        run: claude plugin test
+      - name: Check the plugin's files
+        if: ${{ !cancelled() }}
+        run: claude plugin validate --strict .
